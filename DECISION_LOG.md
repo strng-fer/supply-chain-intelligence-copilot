@@ -21,6 +21,12 @@ Record material technical/product decisions. Never silently change an approved r
 | DEC-015 | 2026-12-06 | Count KPIs with empty population | — | `delayed_shipments` etc. → `na` when population is 0 | Orchestrator (non-material) | Consistent with "never fake 0" |
 | DEC-016 | 2026-12-06 | Report point-in-time KPIs | Views hold only AS_OF risk | `stockout_risk_count`, `inventory_value_idr` in reports have `previous = null` with a note | Orchestrator (non-material) | — |
 | DEC-017 | 2026-12-06 | API test DB | `scic_test` is rewritten by KPI fixtures | API tests use `scic_test_api` | Orchestrator (non-material) | — |
+| DEC-018 | 2026-12-06 | SQL guard strictness | — | Node-type allowlist (unknown syntax rejected), basic cast targets only, wall-clock functions rejected in favour of `analytics.as_of_date()`, column allowlist hardcoded from migration 004 with a drift test | Orchestrator (non-material) | — |
+| DEC-019 | 2026-12-06 | RAG scoring | — | Reciprocal-rank fusion for ordering; `score` = max(cosine, query-term coverage); sufficiency gate coverage ≥ 0.5 or cosine ≥ 0.45; abstain floor 0.3 / 0.4 | Orchestrator (non-material) | Thresholds need calibration once bge-m3 is live |
+| DEC-020 | 2026-12-06 | Router | Contract allowed LLM routing | Deterministic keyword rules first; LLM routing only when rules are inconclusive and the model is up; otherwise `clarification` | Orchestrator (non-material) | Keeps CPU latency low |
+| DEC-021 | 2026-12-06 | SOP conflict rule (RAG-004) | — | Two documents sharing a query term with the same unit but different numeric thresholds → limitation "Sumber SOP bertentangan" with both citations | Orchestrator (non-material) | Deterministic and tested |
+| DEC-022 | 2026-12-06 | Causal phrasing | — | `check` rewrites "disebabkan oleh / caused by …" hypotheses to "kemungkinan terkait dengan …" and adds a limitation | Orchestrator (non-material) | — |
+| DEC-023 | 2026-12-06 | Ollama setup | Background pulls were killed between turns | `scripts/setup_ollama.ps1` (idempotent, retries) run as a detached process | Orchestrator (non-material) | — |
 
 ## Change request template
 
