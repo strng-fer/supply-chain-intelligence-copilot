@@ -17,6 +17,10 @@ Record material technical/product decisions. Never silently change an approved r
 | DEC-011 | 2026-12-06 | Local DB port | Host 5432 used by native PostgreSQL 17 | Compose port `${SCIC_DB_PORT:-5432}`; this machine uses 55432 via `.env`; URLs use 127.0.0.1 (localhost/::1 hangs here) | Orchestrator (non-material) | — |
 | DEC-012 | 2026-12-06 | Harsh demo KPIs | Bundled data: 134/215 delivered shipments late, OTIF 26%, all suppliers POOR | Keep data unchanged (approved E1/E2); disclose in Known Limitations; regenerating with a tuned generator is a future change request | User-approved scope (data unchanged) | Demo narrative must not hide this |
 | DEC-013 | 2026-12-06 | Lexical search config | — | `knowledge.chunks.tsv` uses `'simple'` config (mixed ID/EN text) | Orchestrator (non-material) | Query with `plainto_tsquery('simple', …)` |
+| DEC-014 | 2026-12-06 | Trend source | `v_daily_kpi_trend` has no category column | Overview/logistics trends aggregate `v_shipment_performance` with the same predicates so the category filter works | Orchestrator (non-material) | View kept for SQL tool |
+| DEC-015 | 2026-12-06 | Count KPIs with empty population | — | `delayed_shipments` etc. → `na` when population is 0 | Orchestrator (non-material) | Consistent with "never fake 0" |
+| DEC-016 | 2026-12-06 | Report point-in-time KPIs | Views hold only AS_OF risk | `stockout_risk_count`, `inventory_value_idr` in reports have `previous = null` with a note | Orchestrator (non-material) | — |
+| DEC-017 | 2026-12-06 | API test DB | `scic_test` is rewritten by KPI fixtures | API tests use `scic_test_api` | Orchestrator (non-material) | — |
 
 ## Change request template
 
