@@ -12,7 +12,7 @@ export function Card({ className, children, title, actions }: {
   actions?: React.ReactNode;
 }) {
   return (
-    <section className={clsx("rounded-[var(--radius-card)] border border-line bg-surface p-4", className)}>
+    <section className={clsx("min-w-0 rounded-[var(--radius-card)] border border-line bg-surface p-4", className)}>
       {(title || actions) && (
         <header className="mb-3 flex items-center justify-between gap-2">
           {title && <h2 className="text-sm font-semibold text-ink">{title}</h2>}

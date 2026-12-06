@@ -14,36 +14,41 @@ export const GLOSSARY: Record<string, string> = {
   stock_cover: "Stock cover: stok tersedia dibagi rata-rata forecast harian. N/A bila forecast nol.",
 };
 
+/** KPI tile. The definition tooltip sits outside the drilldown link so no interactive element is nested. */
 export function KpiCard({ kpi, href, loading }: { kpi?: Kpi | null; href?: string; loading?: boolean }) {
   const na = !kpi || kpi.status === "na" || kpi.value === null;
   const body = (
     <>
-      <div className="flex items-center gap-1 text-xs font-medium text-muted">
-        <span>{kpi?.label ?? "…"}</span>
-        {kpi && <InfoTip label={`Definisi ${kpi.label}`} text={GLOSSARY[kpi.key] ?? kpi.definition} />}
-      </div>
+      <span className="block pr-5 text-xs font-medium text-muted">{kpi?.label ?? "…"}</span>
       {loading ? (
-        <div aria-busy="true" className="mt-2 h-7 w-24 animate-pulse rounded bg-line" />
+        <span aria-busy="true" className="mt-2 block h-7 w-24 animate-pulse rounded bg-line" />
       ) : (
-        <p className={clsx("tabular mt-1 text-2xl font-semibold", na ? "text-muted" : "text-ink")}>{formatKpi(kpi)}</p>
+        <span className={clsx("tabular mt-1 block text-2xl font-semibold", na ? "text-muted" : "text-ink")}>{formatKpi(kpi)}</span>
       )}
       {kpi && !na && kpi.denominator !== null && kpi.denominator !== undefined && kpi.unit === "%" && (
-        <p className="tabular mt-1 text-xs text-muted">
+        <span className="tabular mt-1 block text-xs text-muted">
           {formatNumber(kpi.numerator as number | null)} / {formatNumber(kpi.denominator)}
-        </p>
+        </span>
       )}
       {kpi && !na && kpi.denominator !== null && kpi.denominator !== undefined && kpi.unit === "count" && (
-        <p className="tabular mt-1 text-xs text-muted">dari {formatNumber(kpi.denominator)}</p>
+        <span className="tabular mt-1 block text-xs text-muted">dari {formatNumber(kpi.denominator)}</span>
       )}
-      {kpi && na && !loading && <p className="mt-1 text-xs text-muted">Tidak ada populasi data untuk filter ini.</p>}
+      {kpi && na && !loading && <span className="mt-1 block text-xs text-muted">Tidak ada populasi data untuk filter ini.</span>}
     </>
   );
-  const cls = "block rounded-[var(--radius-card)] border border-line bg-surface p-4";
-  return href ? (
-    <Link href={href} className={clsx(cls, "transition hover:border-accent/50 hover:shadow-sm")}>
-      {body}
-    </Link>
-  ) : (
-    <div className={cls}>{body}</div>
+  const cls = "block h-full rounded-[var(--radius-card)] border border-line bg-surface p-4";
+  return (
+    <div className="relative min-w-0">
+      {href ? (
+        <Link href={href} className={clsx(cls, "transition hover:border-accent/50 hover:shadow-sm")}>{body}</Link>
+      ) : (
+        <div className={cls}>{body}</div>
+      )}
+      {kpi && (
+        <span className="absolute right-3 top-3">
+          <InfoTip label={`Definisi ${kpi.label}`} text={GLOSSARY[kpi.key] ?? kpi.definition} />
+        </span>
+      )}
+    </div>
   );
 }

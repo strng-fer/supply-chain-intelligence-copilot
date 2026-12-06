@@ -38,12 +38,12 @@ export default function OverviewPage() {
         <KpiCard loading={loading} kpi={k?.delayed_shipments} href={withFilters("/logistics?late_only=true")} />
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <TrendChart title="Tren OTIF harian" rows={data?.otif_trend} xKey="day" series={[{ key: "otif_pct", label: "OTIF %", color: "#315EFB", unit: "%" }]} summary="OTIF per tanggal janji kirim; hari tanpa shipment due tampil kosong." />
         <TrendChart title="Tren keterlambatan" rows={data?.delay_trend} xKey="day" series={[{ key: "late", label: "Shipment terlambat", color: "#C43131", unit: "count" }, { key: "due", label: "Shipment due", color: "#667085", unit: "count" }]} />
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title="SKU berisiko stockout (7 hari)" actions={<Link className="text-xs text-accent" href={withFilters("/inventory")}>Lihat semua</Link>}>
           <DataTable<StockoutRow>
             caption="SKU dengan proyeksi stok 7 hari terburuk"
@@ -76,7 +76,7 @@ export default function OverviewPage() {
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <BreakdownBarChart title="OTIF dan delay rate per warehouse" rows={data?.by_warehouse} xKey="name" xLabel="Warehouse" series={[{ key: "otif_pct", label: "OTIF %", color: "#315EFB", unit: "%" }, { key: "delay_rate_pct", label: "Delay rate %", color: "#C43131", unit: "%" }]} />
         <Card title="Komposisi kategori">
           <DataTable<Schemas["CategoryMix"]>

@@ -42,7 +42,7 @@ export default function LogisticsPage() {
         <KpiCard loading={summary.loading} kpi={k?.delay_rate} />
       </KpiGrid>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <BreakdownBarChart title="Shipment per status" rows={c?.by_status} xKey="status" xLabel="Status" series={[{ key: "count", label: "Jumlah", color: "#315EFB" }]} />
         <TrendChart title="Tren on-time" rows={c?.on_time_trend} xKey="day" series={[{ key: "otif_pct", label: "OTIF %", color: "#315EFB", unit: "%" }, { key: "delay_rate_pct", label: "Delay rate %", color: "#C43131", unit: "%" }]} />
         <BreakdownBarChart title="Lead time & delay rate per carrier" rows={c?.lead_time_by_carrier} xKey="carrier_name" xLabel="Carrier" series={[{ key: "avg_lead_time_days", label: "Rata-rata lead time (hari)", color: "#667085", unit: "days" }, { key: "delay_rate_pct", label: "Delay rate %", color: "#C43131", unit: "%" }]} />

@@ -54,7 +54,7 @@ export default function InventoryDetailPage() {
       )}
       {data && (
         <>
-          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
             <TrendChart title="Riwayat stok 30 hari" rows={data.history} xKey="snapshot_date" series={[{ key: "on_hand_units", label: "On-hand", color: "#315EFB" }, { key: "available_units", label: "Available", color: "#18845B" }, { key: "reserved_units", label: "Reserved", color: "#B7791F" }]} />
             <BreakdownBarChart title="Forecast demand 14 hari" rows={data.forecast} xKey="forecast_date" xLabel="Tanggal" series={[{ key: "forecast_qty", label: "Forecast", color: "#667085" }]} summary="Forecast sintetis (SYNTHETIC_BASELINE), bukan model peramalan tervalidasi." />
           </div>

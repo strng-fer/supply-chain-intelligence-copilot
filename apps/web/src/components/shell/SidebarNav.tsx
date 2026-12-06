@@ -15,7 +15,7 @@ const ITEMS: { href: string; label: string; icon: typeof Bot; min: Role; hideBel
   { href: "/copilot", label: "AI Copilot", icon: Bot, min: "ANALYST" },
   { href: "/reports", label: "Reports", icon: FileText, min: "ANALYST" },
   { href: "/approvals", label: "Approvals", icon: ClipboardCheck, min: "VIEWER" },
-  { href: "/admin", label: "Admin", icon: Settings, min: "ADMIN", hideBelow: true },
+  { href: "/admin", label: "Admin & Audit", icon: Settings, min: "MANAGER", hideBelow: true },
 ];
 
 export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {

@@ -31,8 +31,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!getToken()) return;
-    apiFetch<{ user: UserPublic }>("/auth/me")
-      .then((r) => setUser(r.user))
+    apiFetch<UserPublic>("/auth/me")
+      .then((u) => setUser(u))
       .catch(() => window.sessionStorage.removeItem(TOKEN_KEY))
       .finally(() => setReady(true));
   }, []);
