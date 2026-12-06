@@ -130,3 +130,50 @@ def settings_override():
     yield apply
     for k, v in saved.items():
         setattr(settings, k, v)
+
+
+# ---------------------------------------------------------------- M4b Copilot fixtures (additive)
+
+import uuid as _uuid  # noqa: E402
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+_DEMO_PASSWORDS = {"admin": "admin-demo", "manager": "manager-demo", "analyst": "analyst-demo",
+                   "viewer": "viewer-demo"}
+
+
+@pytest.fixture()
+def make_session(db: psycopg.Connection, users: dict[str, CurrentUser]):
+    """Factory: create a committed Copilot session for a role, return its id (str)."""
+
+    def _make(role: str = "analyst", title: str | None = None) -> str:
+        sid = str(_uuid.uuid4())
+        db.execute("INSERT INTO app.copilot_sessions (id, user_id, title) VALUES (%s, %s, %s)",
+                   (sid, users[role].id, title))
+        return sid
+
+    return _make
+
+
+@pytest.fixture(scope="module")
+def ai_client(ai_env: str):
+    """FastAPI TestClient bound to scic_test_ai (knowledge base already indexed with the fake embedder)."""
+    from app.main import create_app
+
+    with TestClient(create_app()) as client:
+        yield client
+
+
+@pytest.fixture(scope="module")
+def ai_tokens(ai_client: TestClient) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for username, password in _DEMO_PASSWORDS.items():
+        r = ai_client.post("/api/v1/auth/login", json={"username": username, "password": password})
+        assert r.status_code == 200, r.text
+        out[username] = r.json()["access_token"]
+    return out
+
+
+@pytest.fixture()
+def ai_auth(ai_tokens: dict[str, str]):
+    return lambda username: {"Authorization": f"Bearer {ai_tokens[username]}"}
