@@ -1,0 +1,33 @@
+# Environment and secrets
+.env
+.env.*.local
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# Node
+node_modules/
+.next/
+dist/
+build/
+
+# Runtime / local model artifacts
+*.log
+models/
+ollama_data/
+
+# Local database volumes
+.pgdata/
+postgres_data/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,11 @@
+﻿supplier_id,supplier_name,origin_city,origin_province,region,supplier_category,payment_terms_days,is_active
+SUP-001,PT Sumber Pangan Fiktif,Jakarta,DKI Jakarta,Jawa,instant_food,30,True
+SUP-002,CV Minuman Segar Nusantara,Bandung,Jawa Barat,Jawa,beverages,21,True
+SUP-003,PT Agro Bahan Pangan Demo,Lampung,Lampung,Sumatra,cooking_ingredients,30,True
+SUP-004,PT Susu Sejahtera Contoh,Malang,Jawa Timur,Jawa,dairy,21,True
+SUP-005,CV Kebutuhan Rumah Fiktif,Semarang,Jawa Tengah,Jawa,household,14,True
+SUP-006,PT Perawatan Harian Demo,Tangerang,Banten,Jawa,personal_care,30,True
+SUP-007,UD Pangan Makmur Contoh,Medan,Sumatera Utara,Sumatra,instant_food,21,True
+SUP-008,PT Distribusi Timur Fiktif,Makassar,Sulawesi Selatan,Sulawesi,beverages,30,True
+SUP-009,CV Bahan Pokok Bersama,Surabaya,Jawa Timur,Jawa,cooking_ingredients,14,True
+SUP-010,PT Produk Konsumen Demo,Yogyakarta,DI Yogyakarta,Jawa,personal_care,30,True

@@ -1,0 +1,8 @@
+﻿warehouse_id,warehouse_name,city,province,region,warehouse_type,capacity_units,is_active
+WH-JKT-01,NDP DC Jakarta,Jakarta,DKI Jakarta,Jawa,REGIONAL_DC,65000,True
+WH-BDG-01,NDP Hub Bandung,Bandung,Jawa Barat,Jawa,DISTRIBUTION_HUB,28000,True
+WH-SMG-01,NDP Hub Semarang,Semarang,Jawa Tengah,Jawa,DISTRIBUTION_HUB,30000,True
+WH-SBY-01,NDP DC Surabaya,Surabaya,Jawa Timur,Jawa,REGIONAL_DC,52000,True
+WH-BDL-01,NDP Hub Lampung,Bandar Lampung,Lampung,Sumatra,DISTRIBUTION_HUB,22000,True
+WH-MDN-01,NDP DC Medan,Medan,Sumatera Utara,Sumatra,REGIONAL_DC,36000,True
+WH-MKS-01,NDP Hub Makassar,Makassar,Sulawesi Selatan,Sulawesi,DISTRIBUTION_HUB,24000,True

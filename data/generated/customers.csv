@@ -1,0 +1,37 @@
+﻿customer_id,customer_name,customer_type,city,province,region,service_tier
+CUS-0001,Ritel Mitra Niaga 01,MODERN_TRADE,Medan,Sumatera Utara,Sumatra,B
+CUS-0002,Sentra Sumber Rezeki 02,MODERN_TRADE,Pekanbaru,Riau,Sumatra,B
+CUS-0003,Grosir Mitra Niaga 03,MODERN_TRADE,Jakarta,DKI Jakarta,Jawa,B
+CUS-0004,Sentra Pangan Sejahtera 04,WHOLESALER,Jakarta,DKI Jakarta,Jawa,B
+CUS-0005,Toko Berkah Utama 05,MINIMARKET,Palembang,Sumatera Selatan,Sumatra,C
+CUS-0006,Grosir Karya Mandiri 06,MINIMARKET,Solo,Jawa Tengah,Jawa,A
+CUS-0007,Ritel Cahaya Baru 07,MODERN_TRADE,Surabaya,Jawa Timur,Jawa,C
+CUS-0008,Toko Pangan Sejahtera 08,MINIMARKET,Pekanbaru,Riau,Sumatra,A
+CUS-0009,Sentra Karya Mandiri 09,TRADITIONAL_RETAIL,Semarang,Jawa Tengah,Jawa,B
+CUS-0010,Grosir Cahaya Baru 10,MODERN_TRADE,Pekanbaru,Riau,Sumatra,C
+CUS-0011,Toko Pangan Sejahtera 11,MINIMARKET,Parepare,Sulawesi Selatan,Sulawesi,B
+CUS-0012,Grosir Karya Mandiri 12,TRADITIONAL_RETAIL,Medan,Sumatera Utara,Sumatra,B
+CUS-0013,Toko Berkah Utama 13,MINIMARKET,Medan,Sumatera Utara,Sumatra,B
+CUS-0014,Mart Cahaya Baru 14,MINIMARKET,Cirebon,Jawa Barat,Jawa,C
+CUS-0015,Grosir Karya Mandiri 15,WHOLESALER,Medan,Sumatera Utara,Sumatra,C
+CUS-0016,Toko Karya Mandiri 16,MODERN_TRADE,Makassar,Sulawesi Selatan,Sulawesi,B
+CUS-0017,Sentra Karya Mandiri 17,MINIMARKET,Bekasi,Jawa Barat,Jawa,B
+CUS-0018,Mart Berkah Utama 18,MINIMARKET,Malang,Jawa Timur,Jawa,B
+CUS-0019,Sentra Cahaya Baru 19,WHOLESALER,Cirebon,Jawa Barat,Jawa,C
+CUS-0020,Mart Karya Mandiri 20,TRADITIONAL_RETAIL,Surabaya,Jawa Timur,Jawa,B
+CUS-0021,Toko Maju Jaya 21,WHOLESALER,Bandung,Jawa Barat,Jawa,C
+CUS-0022,Mart Sumber Rezeki 22,WHOLESALER,Bandung,Jawa Barat,Jawa,B
+CUS-0023,Sentra Cahaya Baru 23,TRADITIONAL_RETAIL,Palembang,Sumatera Selatan,Sumatra,C
+CUS-0024,Toko Cahaya Baru 24,TRADITIONAL_RETAIL,Parepare,Sulawesi Selatan,Sulawesi,C
+CUS-0025,Mart Berkah Utama 25,MODERN_TRADE,Solo,Jawa Tengah,Jawa,B
+CUS-0026,Ritel Berkah Utama 26,TRADITIONAL_RETAIL,Pekanbaru,Riau,Sumatra,B
+CUS-0027,Ritel Mitra Niaga 27,TRADITIONAL_RETAIL,Bekasi,Jawa Barat,Jawa,A
+CUS-0028,Sentra Maju Jaya 28,MINIMARKET,Makassar,Sulawesi Selatan,Sulawesi,B
+CUS-0029,Ritel Cahaya Baru 29,MODERN_TRADE,Malang,Jawa Timur,Jawa,B
+CUS-0030,Toko Sumber Rezeki 30,TRADITIONAL_RETAIL,Cirebon,Jawa Barat,Jawa,C
+CUS-0031,Sentra Berkah Utama 31,MODERN_TRADE,Parepare,Sulawesi Selatan,Sulawesi,A
+CUS-0032,Grosir Cahaya Baru 32,TRADITIONAL_RETAIL,Malang,Jawa Timur,Jawa,B
+CUS-0033,Grosir Mitra Niaga 33,MINIMARKET,Palembang,Sumatera Selatan,Sumatra,C
+CUS-0034,Ritel Harapan Kita 34,TRADITIONAL_RETAIL,Surabaya,Jawa Timur,Jawa,C
+CUS-0035,Grosir Sumber Rezeki 35,MODERN_TRADE,Malang,Jawa Timur,Jawa,B
+CUS-0036,Sentra Mitra Niaga 36,WHOLESALER,Palembang,Sumatera Selatan,Sumatra,A

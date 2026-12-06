@@ -1,0 +1,21 @@
+﻿sku_id,sku_name,brand_name,category,subcategory,uom,unit_cost_idr,unit_price_idr,shelf_life_days,default_lead_time_days,safety_stock_units
+SKU-BVG-001,Air Mineral 600 ml,TirtaKita,beverages,bottled_water,carton,31000,39000,365,5,220
+SKU-BVG-002,Teh Melati 350 ml,RasaRaya,beverages,ready_to_drink_tea,carton,42000,52000,270,7,180
+SKU-BVG-003,Minuman Jeruk 250 ml,SegarSari,beverages,juice_drink,carton,36000,46000,180,7,160
+SKU-IFS-001,Mi Goreng Original,DapurKita,instant_food,instant_noodles,box,78000,96000,240,6,260
+SKU-IFS-002,Mi Kuah Ayam Bawang,DapurKita,instant_food,instant_noodles,box,76000,94000,240,6,240
+SKU-IFS-003,Bubur Instan Ayam,PawonPraktis,instant_food,instant_meal,box,54000,68000,180,8,100
+SKU-CKG-001,Minyak Goreng 1 L,SawitSejahtera,cooking_ingredients,cooking_oil,carton,168000,187000,365,10,150
+SKU-CKG-002,Gula Kristal 1 kg,ManisNusa,cooking_ingredients,sugar,bag,14200,17500,730,8,180
+SKU-CKG-003,Tepung Serbaguna 1 kg,BumiTepung,cooking_ingredients,flour,bag,11200,14500,365,7,140
+SKU-DAI-001,Susu UHT Cokelat 1 L,SusuLoka,dairy,uht_milk,carton,118000,139000,180,8,100
+SKU-DAI-002,Susu UHT Plain 250 ml,SusuLoka,dairy,uht_milk,carton,69000,83000,180,8,130
+SKU-DAI-003,Keju Olahan 170 g,DeliRasa,dairy,processed_cheese,pack,19500,24500,120,10,70
+SKU-PC-001,Sabun Mandi 100 g,BersihBersama,personal_care,bar_soap,box,52000,67000,1095,6,150
+SKU-PC-002,Sampo Harian 170 ml,RambutSehat,personal_care,shampoo,carton,96000,119000,1095,8,110
+SKU-PC-003,Pasta Gigi 120 g,SenyumTerang,personal_care,toothpaste,box,63000,79000,1095,6,120
+SKU-HH-001,Detergen Bubuk 800 g,RumahWangi,household,detergent,bag,17800,22500,1095,7,170
+SKU-HH-002,Pembersih Lantai 800 ml,RumahWangi,household,floor_cleaner,bottle,12800,16900,730,6,90
+SKU-HH-003,Tisu Wajah 200 sheets,LembutAlami,household,tissue,pack,9200,12500,1095,5,130
+SKU-IFS-004,Biskuit Kelapa 250 g,RenyahNusa,instant_food,biscuits,box,38500,49000,240,5,100
+SKU-CKG-004,Kecap Manis 600 ml,RasaRaya,cooking_ingredients,condiment,carton,84000,103000,365,8,90

@@ -1,0 +1,31 @@
+{
+  "dataset_name": "Nusantara Distribusi Pangan Synthetic Supply Chain Demo",
+  "synthetic": true,
+  "disclaimer": "All entities and transactions are fictional synthetic demo data. Not actual company performance or an industry benchmark.",
+  "as_of_date": "2026-12-06",
+  "generated_at": "2026-12-06T06:00:00+07:00",
+  "seed": 42,
+  "scale": "medium",
+  "currency": "IDR",
+  "timezone": "Asia/Jakarta",
+  "warehouse_count": 7,
+  "product_count": 20,
+  "supplier_count": 10,
+  "customer_count": 36,
+  "row_counts": {
+    "warehouses": 7,
+    "products": 20,
+    "suppliers": 10,
+    "customers": 36,
+    "inventory_snapshots": 4200,
+    "purchase_orders": 126,
+    "purchase_order_lines": 245,
+    "sales_orders": 300,
+    "sales_order_lines": 593,
+    "shipments": 300,
+    "shipment_lines": 593,
+    "shipment_events": 1575,
+    "demand_forecasts": 1960
+  },
+  "risk_pairs_seeded": 8
+}
