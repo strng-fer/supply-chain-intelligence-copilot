@@ -1,0 +1,24 @@
+{
+  "dataset_name": "KPI fixture set (hand-built, synthetic)",
+  "synthetic": true,
+  "disclaimer": "Hand-built KPI test fixture. Not demo data and not loaded by default.",
+  "as_of_date": "2026-12-06",
+  "generated_at": "2026-12-06T06:00:00+07:00",
+  "currency": "IDR",
+  "timezone": "Asia/Jakarta",
+  "row_counts": {
+    "warehouses": 2,
+    "products": 3,
+    "suppliers": 4,
+    "customers": 1,
+    "inventory_snapshots": 8,
+    "purchase_orders": 4,
+    "purchase_order_lines": 16,
+    "sales_orders": 8,
+    "sales_order_lines": 9,
+    "shipments": 8,
+    "shipment_lines": 9,
+    "shipment_events": 15,
+    "demand_forecasts": 30
+  }
+}

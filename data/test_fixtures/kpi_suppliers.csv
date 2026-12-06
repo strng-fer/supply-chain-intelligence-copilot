@@ -1,0 +1,5 @@
+supplier_id,supplier_name,origin_city,origin_province,region,supplier_category,payment_terms_days,is_active
+SUP-A,Fixture Supplier Good,Jakarta,DKI Jakarta,Jawa,beverages,30,True
+SUP-B,Fixture Supplier Watch,Bandung,Jawa Barat,Jawa,dairy,30,True
+SUP-C,Fixture Supplier Poor,Medan,Sumatera Utara,Sumatra,beverages,14,True
+SUP-D,Fixture Supplier NA,Makassar,Sulawesi Selatan,Sulawesi,dairy,21,True

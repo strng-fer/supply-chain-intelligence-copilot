@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 from collections import defaultdict
+from datetime import date
 from pathlib import Path
 
 
@@ -106,14 +108,30 @@ def main() -> None:
         if timestamps != sorted(timestamps):
             raise ValueError(f"Shipment events are not chronological: {shipment['shipment_id']}")
 
+    for row in tables["purchase_order_lines"]:
+        ordered, received = int(row["ordered_qty"]), int(row["received_qty"])
+        if not (0 <= received <= ordered):
+            raise ValueError(f"PO line received_qty must be within 0..ordered_qty: {row['po_line_id']}")
+
     forecast_dates = [row["forecast_date"] for row in tables["demand_forecasts"]]
     if not forecast_dates:
         raise ValueError("No demand forecasts generated")
+
+    # DATA-005: every forecast date must be strictly after the dataset as_of_date.
+    metadata_path = root / "metadata.json"
+    if not metadata_path.is_file():
+        raise ValueError(f"metadata.json not found in {root}")
+    as_of = date.fromisoformat(json.loads(metadata_path.read_text(encoding="utf-8-sig"))["as_of_date"])
+    not_future = [row["forecast_id"] for row in tables["demand_forecasts"]
+                  if date.fromisoformat(row["forecast_date"]) <= as_of]
+    if not_future:
+        raise ValueError(f"{len(not_future)} forecasts dated on/before as_of_date {as_of}, examples={not_future[:5]}")
 
     print("PASS — synthetic data validation")
     for name in names:
         print(f"  {name:<24} {len(tables[name]):>8,} rows")
     print("  All tested primary keys, foreign keys, quantity rules, and shipment states are valid.")
+    print(f"  All forecast dates are after as_of_date {as_of}; PO received_qty <= ordered_qty.")
 
 
 if __name__ == "__main__":

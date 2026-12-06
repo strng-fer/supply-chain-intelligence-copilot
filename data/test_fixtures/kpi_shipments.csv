@@ -1,0 +1,9 @@
+shipment_id,sales_order_id,warehouse_id,carrier_name,transport_mode,dispatch_date,promised_delivery_date,actual_delivery_date,status,delay_reason_code,destination_city,destination_province,destination_region
+SHP-1,SO-1,WH-A,Fixture Carrier,TRUCK,2026-11-30,2026-12-01,2026-12-01,DELIVERED,,Bekasi,Jawa Barat,Jawa
+SHP-2,SO-2,WH-A,Fixture Carrier,TRUCK,2026-11-30,2026-12-01,2026-12-03,DELIVERED,HUB_BACKLOG,Bekasi,Jawa Barat,Jawa
+SHP-3,SO-3,WH-A,Fixture Carrier,VAN,2026-12-01,2026-12-02,2026-12-02,DELIVERED,,Bekasi,Jawa Barat,Jawa
+SHP-4,SO-4,WH-A,Fixture Carrier,VAN,,2026-12-01,,CANCELLED,,Bekasi,Jawa Barat,Jawa
+SHP-5,SO-5,WH-A,Other Carrier,THIRD_PARTY,2026-12-01,2026-12-03,,DELAYED,CAPACITY_CONSTRAINT,Bekasi,Jawa Barat,Jawa
+SHP-6,SO-6,WH-B,Other Carrier,TRUCK,2026-12-05,2026-12-10,,IN_TRANSIT,,Bekasi,Jawa Barat,Jawa
+SHP-7,SO-7,WH-A,Fixture Carrier,TRUCK,2026-12-02,2026-12-04,2026-12-03,DELIVERED,,Bekasi,Jawa Barat,Jawa
+SHP-8,SO-8,WH-B,Other Carrier,TRUCK,2026-12-05,2026-12-06,,IN_TRANSIT,,Bekasi,Jawa Barat,Jawa

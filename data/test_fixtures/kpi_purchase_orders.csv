@@ -1,0 +1,5 @@
+po_id,supplier_id,warehouse_id,created_date,requested_receipt_date,status,currency,created_by
+PO-A1,SUP-A,WH-A,2026-11-10,2026-11-20,APPROVED,IDR,kpi.fixture
+PO-B1,SUP-B,WH-A,2026-11-01,2026-11-10,RECEIVED,IDR,kpi.fixture
+PO-C1,SUP-C,WH-B,2026-11-15,2026-11-28,OVERDUE,IDR,kpi.fixture
+PO-D1,SUP-D,WH-B,2026-12-01,2026-12-09,APPROVED,IDR,kpi.fixture

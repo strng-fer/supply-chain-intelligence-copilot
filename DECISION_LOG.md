@@ -11,6 +11,12 @@ Record material technical/product decisions. Never silently change an approved r
 | DEC-005 | 2026-12-06 | Duplicate bootstrap prompt | Root and `prompts/` copies identical (hash match) | Keep `prompts/BOOTSTRAP_PROMPT.md`, remove root copy | User (H2) | README already links the `prompts/` copy |
 | DEC-006 | 2026-12-06 | Analytics time anchor | Dataset is static with `as_of_date` 2026-12-06 | "Today" for KPI/risk calculations = dataset `as_of_date` from `ops.dataset_metadata`, not wall clock | Orchestrator (non-material) | Keeps demo reproducible |
 | DEC-007 | 2026-12-06 | Auth token | Seeded users | HMAC-signed bearer token (itsdangerous), bcrypt-free PBKDF2 password hashes from stdlib | Orchestrator (non-material) | Demo-only |
+| DEC-008 | 2026-12-06 | Migrations | Blueprint suggested Alembic | Ordered plain-SQL files applied by `app/db/migrate.py` with checksums in `public.schema_migrations`; applied files are immutable | Orchestrator (non-material) | New view → new migration with explicit reader GRANT |
+| DEC-009 | 2026-12-06 | Cancellation semantics | Contract said line/shipment status | `is_cancelled` also true when the parent header (sales order / PO) is CANCELLED | Orchestrator (non-material, stricter) | — |
+| DEC-010 | 2026-12-06 | Scorecard details | Contract left rounding/aggregates open | `po_count` = distinct POs with eligible lines; `avg_delay_days` over eligible lines; pct 0–100 rounded to 2 dp, band from unrounded values; stock cover rounded 2 dp | Orchestrator (non-material) | — |
+| DEC-011 | 2026-12-06 | Local DB port | Host 5432 used by native PostgreSQL 17 | Compose port `${SCIC_DB_PORT:-5432}`; this machine uses 55432 via `.env`; URLs use 127.0.0.1 (localhost/::1 hangs here) | Orchestrator (non-material) | — |
+| DEC-012 | 2026-12-06 | Harsh demo KPIs | Bundled data: 134/215 delivered shipments late, OTIF 26%, all suppliers POOR | Keep data unchanged (approved E1/E2); disclose in Known Limitations; regenerating with a tuned generator is a future change request | User-approved scope (data unchanged) | Demo narrative must not hide this |
+| DEC-013 | 2026-12-06 | Lexical search config | — | `knowledge.chunks.tsv` uses `'simple'` config (mixed ID/EN text) | Orchestrator (non-material) | Query with `plainto_tsquery('simple', …)` |
 
 ## Change request template
 

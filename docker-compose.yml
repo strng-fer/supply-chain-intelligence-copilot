@@ -1,0 +1,27 @@
+name: scic
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: scic_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: scic_demo
+      TZ: Asia/Jakarta
+    ports:
+      # Loopback only. Override the host port with SCIC_DB_PORT if 5432 is taken.
+      - "127.0.0.1:${SCIC_DB_PORT:-5432}:5432"
+    volumes:
+      - scic_pgdata:/var/lib/postgresql/data
+      - ./infra/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # -h forces TCP so the check fails while the init-time temp server runs.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U scic_admin -d scic_demo"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+volumes:
+  scic_pgdata:

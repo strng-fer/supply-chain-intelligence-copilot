@@ -1,0 +1,4 @@
+sku_id,sku_name,brand_name,category,subcategory,uom,unit_cost_idr,unit_price_idr,shelf_life_days,default_lead_time_days,safety_stock_units
+SKU-1,Fixture Water,FixBrand,beverages,bottled_water,carton,1000,1500,365,5,50
+SKU-2,Fixture Milk,FixBrand,dairy,uht_milk,carton,2000,2600,180,8,20
+SKU-3,Fixture Soap,FixBrand,household,detergent,bag,500,700,730,6,10

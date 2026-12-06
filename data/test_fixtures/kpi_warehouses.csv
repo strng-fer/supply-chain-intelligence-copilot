@@ -1,0 +1,3 @@
+warehouse_id,warehouse_name,city,province,region,warehouse_type,capacity_units,is_active
+WH-A,Fixture DC A,Jakarta,DKI Jakarta,Jawa,REGIONAL_DC,10000,True
+WH-B,Fixture Hub B,Medan,Sumatera Utara,Sumatra,DISTRIBUTION_HUB,5000,True
