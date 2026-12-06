@@ -21,6 +21,10 @@ Semua perusahaan, supplier, customer, transaksi, KPI, dan dokumen operasional da
 | [`docs/ACCEPTANCE_TESTS.md`](docs/ACCEPTANCE_TESTS.md) | Definition of Done dan skenario pengujian |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Urutan implementasi MVP sampai production-ready |
 | [`docs/DEMO_SCENARIOS.md`](docs/DEMO_SCENARIOS.md) | Prompt demo dan perilaku Copilot yang diharapkan |
+| [`docs/CONTRACTS.md`](docs/CONTRACTS.md) | Kontrak beku: schema, KPI views, filter, API, state machine, Copilot |
+| [`docs/SETUP.md`](docs/SETUP.md) | Instalasi, akun demo, test, dan demo script |
+| [`docs/ACCEPTANCE_RESULTS.md`](docs/ACCEPTANCE_RESULTS.md) | Hasil test aktual per acceptance ID |
+| [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md) | Keterbatasan dan hal yang belum diverifikasi |
 | [`agents/`](agents/) | System instructions untuk orchestrator dan tiap spesialis |
 | [`prompts/BOOTSTRAP_PROMPT.md`](prompts/BOOTSTRAP_PROMPT.md) | Prompt siap tempel ke AI coding agent |
 | [`data/`](data/) | Dataset sintetis dan dokumen SOP demo |
@@ -47,4 +51,18 @@ Hilangkan `--as-of` untuk menggunakan tanggal lokal saat generator dijalankan. H
 
 ## Status
 
-Dokumen ini adalah **baseline product specification**, bukan klaim bahwa aplikasi sudah dibangun. Sebelum implementasi, coding agent harus menjalankan discovery gate yang dijelaskan di `START_HERE.md` dan `docs/EXECUTION_PROTOCOL.md`.
+The MVP is implemented on top of the approved [`SPECIFICATION_BASELINE.md`](SPECIFICATION_BASELINE.md), the frozen [`docs/CONTRACTS.md`](docs/CONTRACTS.md), and the [`DECISION_LOG.md`](DECISION_LOG.md).
+
+- Backend: FastAPI + PostgreSQL/pgvector, KPI views, RBAC, reports, simulated approvals, audit, safe Text-to-SQL, RAG, bounded LangGraph Copilot.
+- Frontend: Next.js dashboard (Overview, Inventory, Logistics, Procurement, Copilot, Reports, Approvals, Admin & Audit).
+- Test results: [`docs/ACCEPTANCE_RESULTS.md`](docs/ACCEPTANCE_RESULTS.md). Setup and demo script: [`docs/SETUP.md`](docs/SETUP.md). Limits, including what was **not** verified (live LLM, Docker image builds): [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md).
+
+Quick start (local processes):
+
+```powershell
+docker compose up -d db
+cd backend; py -3.12 -m venv .venv; .\.venv\Scripts\pip install -r requirements.txt
+.\.venv\Scripts\python -m app.db.migrate; .\.venv\Scripts\python -m app.db.seed; .\.venv\Scripts\python -m app.knowledge.index; cd ..
+cd apps/web; npm ci; npm run build; cd ../..
+.\scripts\dev_stack.ps1 start    # http://127.0.0.1:3000  (manager / manager-demo)
+```

@@ -27,6 +27,10 @@ Record material technical/product decisions. Never silently change an approved r
 | DEC-021 | 2026-12-06 | SOP conflict rule (RAG-004) | — | Two documents sharing a query term with the same unit but different numeric thresholds → limitation "Sumber SOP bertentangan" with both citations | Orchestrator (non-material) | Deterministic and tested |
 | DEC-022 | 2026-12-06 | Causal phrasing | — | `check` rewrites "disebabkan oleh / caused by …" hypotheses to "kemungkinan terkait dengan …" and adds a limitation | Orchestrator (non-material) | — |
 | DEC-023 | 2026-12-06 | Ollama setup | Background pulls were killed between turns | `scripts/setup_ollama.ps1` (idempotent, retries) run as a detached process | Orchestrator (non-material) | — |
+| DEC-024 | 2026-12-07 | Frontend state | — | Global filters, page, sort and page-specific params live in the URL (shareable, survive reload); bearer token in `sessionStorage` (demo-grade) | Orchestrator (non-material) | — |
+| DEC-025 | 2026-12-07 | Audit UI access | Contract: audit MANAGER+, admin pages ADMIN | Sidebar "Admin & Audit" visible to MANAGER+; managers see only the Audit tab; backend still enforces roles | Orchestrator (non-material) | Needed for demo step 10 |
+| DEC-026 | 2026-12-07 | Frontend implementation | Sub-agent runs aborted three times | Orchestrator wrote the frontend directly, serially | Orchestrator (non-material) | — |
+| DEC-027 | 2026-12-07 | Container packaging | Docker Hub unreachable (EOF / TLS timeouts) | Dockerfiles + full compose written and validated with `docker compose config`; builds NOT RUN; local-process path documented and verified | Orchestrator (non-material) | Re-run `docker compose up -d --build` when network allows |
 
 ## Change request template
 

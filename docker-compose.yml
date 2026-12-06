@@ -1,5 +1,18 @@
 name: scic
 
+# Local demo stack. All ports bind to loopback only.
+#   docker compose up -d --build              -> db + api + web (dashboards work without AI)
+#   docker compose --profile ai up -d --build -> also runs Ollama (CPU) for the Copilot
+# Pull the models once:  docker compose exec ollama ollama pull qwen2.5:3b
+#                        docker compose exec ollama ollama pull bge-m3
+
+x-db-urls: &db-urls
+  DATABASE_URL: postgresql+psycopg://scic_app:${SCIC_APP_PASSWORD:-change-me}@db:5432/scic_demo
+  DATABASE_READONLY_URL: postgresql+psycopg://scic_reader:${SCIC_READER_PASSWORD:-change-me}@db:5432/scic_demo
+  DATABASE_ADMIN_URL: postgresql+psycopg://scic_admin:${POSTGRES_PASSWORD:-change-me}@db:5432/scic_demo
+  SCIC_APP_PASSWORD: ${SCIC_APP_PASSWORD:-change-me}
+  SCIC_READER_PASSWORD: ${SCIC_READER_PASSWORD:-change-me}
+
 services:
   db:
     image: pgvector/pgvector:pg16
@@ -23,5 +36,51 @@ services:
       retries: 30
       start_period: 10s
 
+  api:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *db-urls
+      APP_ENV: ${APP_ENV:-development}
+      APP_SECRET_KEY: ${APP_SECRET_KEY:-dev-only-change-me}
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      LLM_BASE_URL: ${SCIC_DOCKER_LLM_BASE_URL:-http://ollama:11434}
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:3b}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-90}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-ollama}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-bge-m3}
+      TZ: Asia/Jakarta
+    volumes:
+      - ./data:/app/data:ro
+    ports:
+      - "127.0.0.1:${SCIC_API_PORT:-8000}:8000"
+
+  web:
+    build:
+      context: ./apps/web
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${SCIC_PUBLIC_API_URL:-http://127.0.0.1:8000/api/v1}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${SCIC_WEB_PORT:-3000}:3000"
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ai"]
+    restart: unless-stopped
+    volumes:
+      - scic_ollama_data:/root/.ollama
+    ports:
+      - "127.0.0.1:11434:11434"
+
 volumes:
   scic_pgdata:
+  scic_ollama_data:
+    # Same volume the standalone scripts/setup_ollama.ps1 container uses, so models are downloaded once.
+    name: scic_ollama_data
