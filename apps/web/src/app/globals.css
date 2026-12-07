@@ -1,30 +1,75 @@
 @import "tailwindcss";
 
-@theme {
-  --color-bg: #f6f7f9;
-  --color-surface: #ffffff;
-  --color-ink: #172033;
-  --color-muted: #667085;
-  --color-line: #e5e7eb;
-  --color-accent: #315efb;
-  --color-success: #18845b;
-  --color-warning: #b7791f;
-  --color-critical: #c43131;
-  --color-neutral: #667085;
-  --radius-card: 12px;
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+@theme inline {
+  --color-canvas: #ffffff;
+  --color-surface-warm: #f9f7f4;
+  --color-surface-stone: #eeede9;
+  --color-surface-ice: #edf2f8;
+
+  --color-navy-deep: #0b2026;
+  --color-navy-card: #162a31;
+  --color-navy-pill: #21353b;
+  --color-navy-panel: #143d4a;
+  --color-navy-teal: #1b5162;
+
+  --color-ink: #1b3139;
+  --color-ink-muted: #5a6f77;
+  --color-ink-muted-strong: #4a5e66;
+  --color-ink-pale: #c4ccd6;
+  --color-ink-subtle: #90a5b1;
+  --color-hairline: #dce0e2;
+  --color-input-border: #73878e;
+
+  --color-primary: #eb1600;
+  --color-primary-hover: #c81300;
+  --color-coral: #ff5f46;
+  --color-coral-soft: #ff9e94;
+  --color-eyebrow-red: #bd2b26;
+  --color-link: #016bc1;
+  --color-link-on-dark: #8acaff;
+  --color-mint: #9ed6c4;
+
+  --color-success: #00875c;
+  --color-success-btn: #00704b;
+  --color-warning: #925600;
+  --color-critical: #b42318;
+  --color-critical-btn: #b42318;
+
+  /* Backward-compatible semantic aliases */
+  --color-bg: var(--color-surface-warm);
+  --color-surface: var(--color-canvas);
+  --color-muted: var(--color-ink-muted);
+  --color-line: var(--color-hairline);
+  --color-accent: var(--color-link);
+  --color-neutral: var(--color-ink-muted-strong);
+
+  --radius-card: 0px;
+
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-dm-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+:root {
+  --shadow-level-1: 0 4px 15px rgba(27, 49, 57, 0.10);
+  --shadow-level-2: 0 9px 18px rgba(27, 49, 57, 0.08), 0 4px 8px rgba(27, 49, 57, 0.05);
 }
 
 html,
 body {
-  background: var(--color-bg);
+  background: var(--color-surface-warm);
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 14px;
+  overflow-x: clip;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-link);
+  outline-offset: 2px;
+}
+
+[data-surface="dark"] :focus-visible {
+  outline: 2px solid var(--color-link-on-dark);
   outline-offset: 2px;
 }
 

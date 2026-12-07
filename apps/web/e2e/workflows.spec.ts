@@ -86,7 +86,7 @@ test("draft → submit → manager approve, with simulated-only notice and audit
   await page.goto(`/approvals?id=${rec.id}`);
   await expect(page.getByText(/Tidak ada tindakan ke sistem eksternal|tidak ada tindakan ke sistem eksternal/).first()).toBeVisible();
   await page.getByRole("button", { name: "Setujui" }).click();
-  await expect(page.getByText("Disetujui dalam workflow demo — tidak ada tindakan ke sistem eksternal.").first()).toBeVisible();
+  await expect(page.getByText("Disetujui dalam workflow demo, tidak ada tindakan ke sistem eksternal.").first()).toBeVisible();
   await expect(page.getByText(/APPROVE: PENDING_REVIEW → APPROVED/)).toBeVisible();
 
   await page.goto("/admin");

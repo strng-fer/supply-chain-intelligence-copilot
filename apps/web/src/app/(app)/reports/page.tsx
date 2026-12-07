@@ -3,6 +3,7 @@
 import { Download, FileDown, FilePlus2, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { Card, EmptyState, ErrorState, LoadingSkeleton, PageHeader } from "@/components/ui/basics";
+import { btnDark, btnOutline, btnPrimary } from "@/components/ui/controls";
 import { DataTable } from "@/components/ui/DataTable";
 import { RecordTable } from "@/components/ui/RecordTable";
 import { apiFetch, apiFetchBlob, ApiError, type Schemas } from "@/lib/api";
@@ -40,7 +41,11 @@ function ReportPreview({ report }: { report: Report }) {
     setExporting(format);
     setError(null);
     try {
-      await downloadReportExport(report.id, format, `weekly-report-${c.period.date_from}_${c.period.date_to}.${format}`);
+      await downloadReportExport(
+        report.id,
+        format,
+        `weekly-report-${c.period.date_from}_${c.period.date_to}.${format}`,
+      );
     } catch (e) {
       setError(e instanceof ApiError ? e : new ApiError(0, "ERROR", String(e)));
     } finally {
@@ -50,62 +55,158 @@ function ReportPreview({ report }: { report: Report }) {
 
   const ex = c.exceptions as Record<string, Record<string, unknown>[] | undefined>;
   return (
-    <Card title={c.title} actions={
-      <div className="flex flex-wrap gap-2">
-        {(["pdf", "md", "csv"] as const).map((f) => (
-          <button
-            key={f}
-            type="button"
-            onClick={() => void exportAs(f)}
-            disabled={!!exporting}
-            className={
-              f === "pdf"
-                ? "inline-flex items-center gap-1 rounded-md border border-accent/40 bg-accent/5 px-2.5 py-1 text-xs font-medium text-accent hover:bg-accent/10 disabled:opacity-50"
-                : "inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 text-xs hover:bg-bg disabled:opacity-50"
-            }
-          >
-            {exporting === f ? <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" /> : <Download aria-hidden className="h-3.5 w-3.5" />} Export {f.toUpperCase()}
-          </button>
-        ))}
-      </div>
-    }>
-      {error && <ErrorState error={error} />}
-      <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
-        <div><dt className="text-xs text-muted">Periode</dt><dd>{formatDate(c.period.date_from)} – {formatDate(c.period.date_to)}</dd></div>
-        <div><dt className="text-xs text-muted">Pembanding</dt><dd>{c.comparison_period ? `${formatDate(c.comparison_period.date_from)} – ${formatDate(c.comparison_period.date_to)}` : NA}</dd></div>
-        <div><dt className="text-xs text-muted">Dibuat</dt><dd>{formatDateTime(c.generated_at)}</dd></div>
-        <div><dt className="text-xs text-muted">Data per</dt><dd>{formatDate(c.as_of_date)}</dd></div>
+    <Card
+      variant="elevated"
+      eyebrow="Pratinjau Laporan"
+      title={c.title}
+      actions={
+        <div className="flex flex-wrap gap-2">
+          {(["pdf", "md", "csv"] as const).map((f) => (
+            <button
+              key={f}
+              type="button"
+              onClick={() => void exportAs(f)}
+              disabled={!!exporting}
+              className={f === "pdf" ? btnDark : btnOutline}
+            >
+              {exporting === f ? (
+                <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Download aria-hidden className="h-3.5 w-3.5" />
+              )}{" "}
+              Export {f.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      }
+    >
+      {error && (
+        <div className="mb-3">
+          <ErrorState error={error} />
+        </div>
+      )}
+      <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 md:grid-cols-4">
+        <div className="border border-hairline bg-surface-warm/70 p-3">
+          <dt className="font-mono text-[11px] uppercase tracking-[0.04em] text-ink-muted">Periode</dt>
+          <dd className="font-mono tabular mt-1 text-sm font-medium text-ink">
+            {formatDate(c.period.date_from)} - {formatDate(c.period.date_to)}
+          </dd>
+        </div>
+        <div className="border border-hairline bg-surface-warm/70 p-3">
+          <dt className="font-mono text-[11px] uppercase tracking-[0.04em] text-ink-muted">Pembanding</dt>
+          <dd className="font-mono tabular mt-1 text-sm font-medium text-ink">
+            {c.comparison_period
+              ? `${formatDate(c.comparison_period.date_from)} - ${formatDate(c.comparison_period.date_to)}`
+              : NA}
+          </dd>
+        </div>
+        <div className="border border-hairline bg-surface-warm/70 p-3">
+          <dt className="font-mono text-[11px] uppercase tracking-[0.04em] text-ink-muted">Dibuat</dt>
+          <dd className="font-mono tabular mt-1 text-sm font-medium text-ink">{formatDateTime(c.generated_at)}</dd>
+        </div>
+        <div className="border border-hairline bg-surface-warm/70 p-3">
+          <dt className="font-mono text-[11px] uppercase tracking-[0.04em] text-ink-muted">Data per</dt>
+          <dd className="font-mono tabular mt-1 text-sm font-medium text-ink">{formatDate(c.as_of_date)}</dd>
+        </div>
       </dl>
-      <p className="mt-2 text-xs text-muted">Filter: {Object.entries((c.filters ?? {}) as Record<string, unknown>).filter(([, v]) => v).map(([k, v]) => `${k}=${String(v)}`).join(", ") || "semua"}</p>
-      <h3 className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted">Ringkasan eksekutif</h3>
-      <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">{(c.summary_bullets ?? []).map((b, i) => <li key={i}>{b}</li>)}</ul>
-      <h3 className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted">KPI</h3>
+      <p className="mt-3 font-mono text-xs text-ink-muted">
+        Filter:{" "}
+        {Object.entries((c.filters ?? {}) as Record<string, unknown>)
+          .filter(([, v]) => v)
+          .map(([k, v]) => `${k}=${String(v)}`)
+          .join(", ") || "semua"}
+      </p>
+      <h3 className="mt-5 border-b border-hairline pb-1 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-navy-teal">
+        Ringkasan eksekutif
+      </h3>
+      <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-ink">
+        {(c.summary_bullets ?? []).map((b, i) => (
+          <li key={i}>{b}</li>
+        ))}
+      </ul>
+      <h3 className="mt-5 mb-2 border-b border-hairline pb-1 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-navy-teal">
+        KPI
+      </h3>
       <DataTable<ReportKpi>
         caption="KPI laporan"
         rows={c.kpis}
         rowKey={(k) => k.key}
         columns={[
           { key: "label", header: "KPI" },
-          { key: "current", header: "Periode ini", align: "right", render: (k) => (k.status === "na" ? NA : formatValue(k.current as number | null, k.unit)) },
-          { key: "previous", header: "Pembanding", align: "right", render: (k) => formatValue(k.previous as number | null, k.unit) },
-          { key: "abs_change", header: "Selisih", align: "right", render: (k) => (k.unit === "%" && k.abs_change !== null && k.abs_change !== undefined ? `${formatNumber(k.abs_change as number, 1)} pp` : formatValue(k.abs_change as number | null, k.unit)) },
-          { key: "rel_change", header: "Perubahan relatif", align: "right", render: (k) => formatPercent(k.rel_change as number | null) },
+          {
+            key: "current",
+            header: "Periode ini",
+            align: "right",
+            render: (k) => (k.status === "na" ? NA : formatValue(k.current as number | null, k.unit)),
+          },
+          {
+            key: "previous",
+            header: "Pembanding",
+            align: "right",
+            render: (k) => formatValue(k.previous as number | null, k.unit),
+          },
+          {
+            key: "abs_change",
+            header: "Selisih",
+            align: "right",
+            render: (k) =>
+              k.unit === "%" && k.abs_change !== null && k.abs_change !== undefined
+                ? `${formatNumber(k.abs_change as number, 1)} pp`
+                : formatValue(k.abs_change as number | null, k.unit),
+          },
+          {
+            key: "rel_change",
+            header: "Perubahan relatif",
+            align: "right",
+            render: (k) => formatPercent(k.rel_change as number | null),
+          },
           { key: "note", header: "Catatan", render: (k) => k.note ?? "" },
         ]}
       />
-      <h3 className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted">Exception utama</h3>
-      <div className="mt-2 grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div><p className="mb-1 text-sm font-medium">Risiko stockout</p><RecordTable caption="Risiko stockout" rows={ex.stockout_risk} columns={["sku_id", "warehouse_id", "projected_available_7d", "risk_status"]} /></div>
-        <div><p className="mb-1 text-sm font-medium">Shipment terlambat</p><RecordTable caption="Shipment terlambat" rows={ex.late_shipments} columns={["shipment_id", "carrier_name", "delay_days"]} /></div>
-        <div><p className="mb-1 text-sm font-medium">Supplier band Buruk</p><RecordTable caption="Supplier buruk" rows={ex.poor_suppliers} columns={["supplier_name", "otd_pct", "in_full_pct"]} /></div>
+      <h3 className="mt-5 border-b border-hairline pb-1 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-navy-teal">
+        Exception utama
+      </h3>
+      <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div>
+          <p className="mb-1.5 text-sm font-medium text-ink">Risiko stockout</p>
+          <RecordTable
+            caption="Risiko stockout"
+            rows={ex.stockout_risk}
+            columns={["sku_id", "warehouse_id", "projected_available_7d", "risk_status"]}
+          />
+        </div>
+        <div>
+          <p className="mb-1.5 text-sm font-medium text-ink">Shipment terlambat</p>
+          <RecordTable
+            caption="Shipment terlambat"
+            rows={ex.late_shipments}
+            columns={["shipment_id", "carrier_name", "delay_days"]}
+          />
+        </div>
+        <div>
+          <p className="mb-1.5 text-sm font-medium text-ink">Supplier band Buruk</p>
+          <RecordTable
+            caption="Supplier buruk"
+            rows={ex.poor_suppliers}
+            columns={["supplier_name", "otd_pct", "in_full_pct"]}
+          />
+        </div>
       </div>
       {!!c.follow_ups?.length && (
         <>
-          <h3 className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted">Tindak lanjut yang disarankan</h3>
-          <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">{c.follow_ups.map((x, i) => <li key={i}>{x}</li>)}</ul>
+          <h3 className="mt-5 border-b border-hairline pb-1 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-navy-teal">
+            Tindak lanjut yang disarankan
+          </h3>
+          <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-ink">
+            {c.follow_ups.map((x, i) => (
+              <li key={i}>{x}</li>
+            ))}
+          </ul>
         </>
       )}
-      <p className="mt-4 rounded-md bg-warning/10 p-2 text-xs text-warning">{c.disclaimer}</p>
+      <p className="mt-5 border border-[#e5be67] border-l-[3px] border-l-[#925600] bg-[#fef7e8] p-3 font-mono text-xs text-[#925600]">
+        {c.disclaimer}
+      </p>
     </Card>
   );
 }
@@ -119,7 +220,13 @@ export default function ReportsPage() {
   const [exportingHistoryId, setExportingHistoryId] = useState<string | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
 
-  if (!hasRole("ANALYST")) return <Card><EmptyState title="Reports membutuhkan role Analyst atau lebih tinggi." /></Card>;
+  if (!hasRole("ANALYST")) {
+    return (
+      <Card>
+        <EmptyState title="Reports membutuhkan role Analyst atau lebih tinggi." />
+      </Card>
+    );
+  }
 
   const busy = busyAction !== null;
 
@@ -186,45 +293,63 @@ export default function ReportsPage() {
   return (
     <>
       <PageHeader
+        eyebrow="Weekly Reporting"
         title="Reports"
         description="Weekly performance report dari kalkulasi KPI deterministik. Tanpa tanggal di filter, periode = 7 hari terakhir sampai tanggal data; periode pembanding = periode sebelumnya dengan panjang sama."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void generate()}
-              disabled={busy || !!filterError}
-              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-sm text-ink hover:bg-bg disabled:opacity-60"
-            >
-              {busyAction === "create" ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <FilePlus2 aria-hidden className="h-4 w-4" />} Buat weekly report
+            <button type="button" onClick={() => void generate()} disabled={busy || !!filterError} className={btnOutline}>
+              {busyAction === "create" ? (
+                <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
+              ) : (
+                <FilePlus2 aria-hidden className="h-4 w-4" />
+              )}{" "}
+              Buat weekly report
             </button>
             <button
               type="button"
               onClick={() => void generateAndExportPdf()}
               disabled={busy || !!filterError}
-              className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent/90 disabled:opacity-60"
+              className={btnPrimary}
             >
-              {busyAction === "pdf" ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <FileDown aria-hidden className="h-4 w-4" />} Buat &amp; Export PDF
+              {busyAction === "pdf" ? (
+                <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
+              ) : (
+                <FileDown aria-hidden className="h-4 w-4" />
+              )}{" "}
+              Buat &amp; Export PDF
             </button>
           </div>
         }
       />
-      {error && <ErrorState error={error} />}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-4">
-        <Card title="Riwayat laporan" className="xl:col-span-1">
+      {error && (
+        <div className="mb-4">
+          <ErrorState error={error} />
+        </div>
+      )}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-4">
+        <Card eyebrow="Arsip" title="Riwayat laporan" className="xl:col-span-1">
           {history.error && <ErrorState error={history.error} onRetry={history.reload} />}
           {history.loading && <LoadingSkeleton rows={4} />}
           <ul className="space-y-1 text-sm">
             {(history.data?.items ?? []).map((r) => (
               <li key={r.id}>
-                <div className="flex items-center gap-1">
+                <div className="flex items-stretch gap-1">
                   <button
                     type="button"
                     onClick={() => void open(r.id)}
-                    className={`min-w-0 flex-1 rounded-md px-2 py-1 text-left hover:bg-bg ${selected?.id === r.id ? "bg-accent/10 text-accent" : ""}`}
+                    className={`min-h-[44px] min-w-0 flex-1 rounded-none border-l-[3px] px-3 py-2 text-left transition-colors ${
+                      selected?.id === r.id
+                        ? "border-primary bg-surface-warm font-medium text-ink"
+                        : "border-transparent text-ink hover:bg-surface-warm/60"
+                    }`}
                   >
-                    <span className="block truncate">{formatDate(r.period_from)} – {formatDate(r.period_to)}</span>
-                    <span className="block text-xs text-muted">{formatDateTime(r.created_at)}</span>
+                    <span className="block truncate font-mono text-xs">
+                      {formatDate(r.period_from)} - {formatDate(r.period_to)}
+                    </span>
+                    <span className="mt-0.5 block font-mono text-[11px] text-ink-muted">
+                      {formatDateTime(r.created_at)}
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -232,17 +357,31 @@ export default function ReportsPage() {
                     title="Export PDF"
                     disabled={exportingHistoryId === r.id}
                     onClick={() => void exportHistoryPdf(r.id, r.period_to)}
-                    className="shrink-0 rounded-md border border-line p-1.5 text-muted hover:border-accent/40 hover:bg-accent/5 hover:text-accent disabled:opacity-50"
+                    className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-none border border-input-border bg-canvas text-ink-muted transition-colors hover:bg-surface-warm hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {exportingHistoryId === r.id ? <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" /> : <Download aria-hidden className="h-3.5 w-3.5" />}
+                    {exportingHistoryId === r.id ? (
+                      <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Download aria-hidden className="h-3.5 w-3.5" />
+                    )}
                   </button>
                 </div>
               </li>
             ))}
           </ul>
-          {history.data && history.data.items.length === 0 && <p className="text-sm text-muted">Belum ada laporan.</p>}
+          {history.data && history.data.items.length === 0 && (
+            <p className="text-sm text-ink-muted">Belum ada laporan.</p>
+          )}
         </Card>
-        <div className="xl:col-span-3">{selected ? <ReportPreview report={selected} /> : <Card><EmptyState title="Pilih atau buat laporan." /></Card>}</div>
+        <div className="xl:col-span-3">
+          {selected ? (
+            <ReportPreview report={selected} />
+          ) : (
+            <Card>
+              <EmptyState title="Pilih atau buat laporan." />
+            </Card>
+          )}
+        </div>
       </div>
     </>
   );

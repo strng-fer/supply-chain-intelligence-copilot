@@ -4,11 +4,11 @@ import { AlertOctagon, AlertTriangle, CheckCircle2, CircleDashed, Clock } from "
 export type Tone = "ok" | "warning" | "critical" | "neutral" | "info";
 
 const TONE: Record<Tone, string> = {
-  ok: "border-success/30 bg-success/10 text-success",
-  warning: "border-warning/30 bg-warning/10 text-warning",
-  critical: "border-critical/30 bg-critical/10 text-critical",
-  neutral: "border-line bg-bg text-neutral",
-  info: "border-accent/30 bg-accent/10 text-accent",
+  ok: "border-[#9ed6c4] bg-[#ebf7f3] text-[#006644]",
+  warning: "border-[#e5be67] bg-[#fef7e8] text-[#925600]",
+  critical: "border-[#f2b8b2] bg-[#fdf2f0] text-[#b42318]",
+  neutral: "border-[#cfd6d9] bg-surface-stone text-ink-muted-strong",
+  info: "border-[#bdd4ea] bg-surface-ice text-[#015aa3]",
 };
 
 const ICON: Record<Tone, typeof CheckCircle2> = {
@@ -19,11 +19,25 @@ const ICON: Record<Tone, typeof CheckCircle2> = {
   info: Clock,
 };
 
-export function StatusBadge({ tone, children, className }: { tone: Tone; children: React.ReactNode; className?: string }) {
+export function StatusBadge({
+  tone,
+  children,
+  className,
+}: {
+  tone: Tone;
+  children: React.ReactNode;
+  className?: string;
+}) {
   const Icon = ICON[tone];
   return (
-    <span className={clsx("inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium", TONE[tone], className)}>
-      <Icon aria-hidden className="h-3 w-3" />
+    <span
+      className={clsx(
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-[11px] border px-2.5 py-0.5 font-mono text-[11px] font-medium",
+        TONE[tone],
+        className,
+      )}
+    >
+      <Icon aria-hidden className="h-3 w-3 shrink-0" />
       {children}
     </span>
   );

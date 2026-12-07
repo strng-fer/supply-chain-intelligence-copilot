@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { StateBadge } from "@/components/ui/badges";
 import { Card, EmptyState, ErrorState, LoadingSkeleton, PageHeader } from "@/components/ui/basics";
-import { SelectField } from "@/components/ui/controls";
+import { btnCritical, btnOutline, btnPrimary, btnSuccess, SelectField } from "@/components/ui/controls";
 import { DataTable } from "@/components/ui/DataTable";
 import { apiFetch, ApiError, type Schemas } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
@@ -29,6 +29,13 @@ const ACTION_LABEL: Record<string, string> = {
 const NEEDS_COMMENT = new Set(["REJECT", "REQUEST_REVISION"]);
 const STATUSES = ["DRAFT", "PENDING_REVIEW", "APPROVED", "REJECTED", "CANCELLED"];
 
+function actionBtnCls(action: string) {
+  if (action === "SUBMIT") return btnPrimary;
+  if (action === "APPROVE") return btnSuccess;
+  if (action === "REJECT") return btnCritical;
+  return btnOutline;
+}
+
 function RecommendationDetailCard({ id, onChanged }: { id: string; onChanged: () => void }) {
   const { data, error, loading, reload } = useApi<Detail>(`/recommendations/${id}`);
   const [comment, setComment] = useState("");
@@ -39,7 +46,9 @@ function RecommendationDetailCard({ id, onChanged }: { id: string; onChanged: ()
   async function act(action: string) {
     if (!data) return;
     if (NEEDS_COMMENT.has(action) && !comment.trim()) {
-      setActionError(new ApiError(422, "VALIDATION_ERROR", "Komentar wajib diisi untuk menolak atau meminta revisi."));
+      setActionError(
+        new ApiError(422, "VALIDATION_ERROR", "Komentar wajib diisi untuk menolak atau meminta revisi."),
+      );
       return;
     }
     setBusy(action);
@@ -61,44 +70,108 @@ function RecommendationDetailCard({ id, onChanged }: { id: string; onChanged: ()
   }
 
   if (error) return <ErrorState error={error} onRetry={reload} />;
-  if (loading || !data) return <Card><LoadingSkeleton rows={6} /></Card>;
+  if (loading || !data) {
+    return (
+      <Card>
+        <LoadingSkeleton rows={6} label="Memuat detail rekomendasi..." />
+      </Card>
+    );
+  }
   const target = Object.entries((data.target ?? {}) as Record<string, unknown>).filter(([, v]) => v);
 
   return (
-    <Card title={data.title} actions={<StateBadge status={data.status} />}>
-      <p role="note" className="mb-3 flex gap-2 rounded-md border border-accent/30 bg-accent/5 p-2 text-xs">
-        <Info aria-hidden className="h-4 w-4 text-accent" /> {data.notice ?? "Workflow approval ini disimulasikan. Tidak ada tindakan ke sistem eksternal."}
+    <Card
+      variant="elevated"
+      eyebrow="Detail Rekomendasi"
+      title={data.title}
+      actions={<StateBadge status={data.status} />}
+    >
+      <p
+        role="note"
+        className="mb-4 flex gap-2 border border-[#bdd4ea] border-l-[3px] border-l-link bg-surface-ice p-3 text-xs text-ink"
+      >
+        <Info aria-hidden className="h-4 w-4 shrink-0 text-link" />{" "}
+        {data.notice ?? "Workflow approval ini disimulasikan. Tidak ada tindakan ke sistem eksternal."}
       </p>
-      <dl className="grid grid-cols-2 gap-3 text-sm">
-        <div><dt className="text-xs text-muted">Tipe</dt><dd>{TYPE_LABEL[data.type] ?? data.type}</dd></div>
-        <div><dt className="text-xs text-muted">Dibuat oleh</dt><dd>{String((data.created_by as Record<string, unknown>)?.display_name ?? "")} · {formatDateTime(data.created_at)}</dd></div>
-        <div className="col-span-2"><dt className="text-xs text-muted">Target</dt><dd>{target.length ? target.map(([k, v]) => `${k}: ${String(v)}`).join(" · ") : "—"}</dd></div>
-        <div className="col-span-2"><dt className="text-xs text-muted">Alasan</dt><dd className="whitespace-pre-wrap">{data.rationale || "—"}</dd></div>
-        <div className="col-span-2"><dt className="text-xs text-muted">Referensi bukti</dt><dd className="text-xs">{(data.evidence_refs ?? []).length} referensi{data.source_message_id ? " · dari jawaban Copilot" : ""}</dd></div>
+      <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+        <div className="border border-hairline bg-surface-warm/70 p-3">
+          <dt className="font-mono text-[11px] uppercase tracking-[0.04em] text-ink-muted">Tipe</dt>
+          <dd className="mt-1 font-medium text-ink">{TYPE_LABEL[data.type] ?? data.type}</dd>
+        </div>
+        <div className="border border-hairline bg-surface-warm/70 p-3">
+          <dt className="font-mono text-[11px] uppercase tracking-[0.04em] text-ink-muted">Dibuat oleh</dt>
+          <dd className="mt-1 text-ink">
+            {String((data.created_by as Record<string, unknown>)?.display_name ?? "")} ·{" "}
+            <span className="font-mono text-xs text-ink-muted">{formatDateTime(data.created_at)}</span>
+          </dd>
+        </div>
+        <div className="border border-hairline bg-surface-warm/70 p-3 sm:col-span-2">
+          <dt className="font-mono text-[11px] uppercase tracking-[0.04em] text-ink-muted">Target</dt>
+          <dd className="mt-1 font-mono text-xs text-ink">
+            {target.length ? target.map(([k, v]) => `${k}: ${String(v)}`).join(" · ") : "-"}
+          </dd>
+        </div>
+        <div className="border border-hairline bg-surface-warm/70 p-3 sm:col-span-2">
+          <dt className="font-mono text-[11px] uppercase tracking-[0.04em] text-ink-muted">Alasan</dt>
+          <dd className="mt-1 whitespace-pre-wrap leading-relaxed text-ink">{data.rationale || "-"}</dd>
+        </div>
+        <div className="border border-hairline bg-surface-warm/70 p-3 sm:col-span-2">
+          <dt className="font-mono text-[11px] uppercase tracking-[0.04em] text-ink-muted">Referensi bukti</dt>
+          <dd className="mt-1 font-mono text-xs text-ink">
+            {(data.evidence_refs ?? []).length} referensi
+            {data.source_message_id ? " · dari jawaban Copilot" : ""}
+          </dd>
+        </div>
       </dl>
       {data.available_actions.length > 0 && (
-        <div className="mt-4 space-y-2 border-t border-line pt-3">
-          <label className="flex flex-col gap-1 text-sm">
+        <div className="mt-4 space-y-3 border-t border-hairline pt-4">
+          <label className="flex flex-col gap-1.5 font-mono text-[11px] uppercase tracking-[0.04em] text-navy-teal">
             Komentar (wajib untuk tolak / minta revisi)
-            <textarea rows={2} maxLength={2000} value={comment} onChange={(e) => setComment(e.target.value)} className="rounded-md border border-line p-2" />
+            <textarea
+              rows={2}
+              maxLength={2000}
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              className="rounded-none border border-input-border bg-canvas p-2.5 font-sans text-sm normal-case tracking-normal text-ink focus:border-link"
+            />
           </label>
           <div className="flex flex-wrap gap-2">
             {data.available_actions.map((a) => (
-              <button key={a} type="button" disabled={!!busy} onClick={() => void act(a)} className={`rounded-md px-3 py-1.5 text-sm disabled:opacity-50 ${a === "APPROVE" ? "bg-success text-white" : a === "REJECT" ? "bg-critical text-white" : "border border-line"}`}>
+              <button
+                key={a}
+                type="button"
+                disabled={!!busy}
+                onClick={() => void act(a)}
+                className={actionBtnCls(a)}
+              >
                 {busy === a ? "Memproses…" : ACTION_LABEL[a] ?? a}
               </button>
             ))}
           </div>
         </div>
       )}
-      {done === "APPROVE" && <p role="status" className="mt-2 text-sm text-success">Disetujui dalam workflow demo — tidak ada tindakan ke sistem eksternal.</p>}
-      {actionError && <div className="mt-2"><ErrorState error={actionError} /></div>}
-      <h3 className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted">Riwayat (audit)</h3>
-      <ol className="mt-1 space-y-1 text-xs">
+      {done === "APPROVE" && (
+        <p role="status" className="mt-3 border border-[#9ed6c4] bg-[#ebf7f3] p-2.5 text-sm font-medium text-[#006644]">
+          Disetujui dalam workflow demo, tidak ada tindakan ke sistem eksternal.
+        </p>
+      )}
+      {actionError && (
+        <div className="mt-3">
+          <ErrorState error={actionError} />
+        </div>
+      )}
+      <h3 className="mt-5 border-b border-hairline pb-1 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-navy-teal">
+        Riwayat (audit)
+      </h3>
+      <ol className="mt-2 space-y-2 text-xs">
         {data.events.map((e) => (
-          <li key={e.id}>
-            {formatDateTime(e.created_at)} · <b>{e.actor_username}</b> ({e.actor_role}) · {e.action}: {e.from_status ?? "—"} → {e.to_status}
-            {e.comment && <span className="block pl-3 text-muted">“{e.comment}”</span>}
+          <li key={e.id} className="border-l-2 border-hairline pl-3">
+            <span className="font-mono text-ink-muted">{formatDateTime(e.created_at)}</span> ·{" "}
+            <strong className="font-medium text-ink">{e.actor_username}</strong> ({e.actor_role}) ·{" "}
+            <span className="font-mono text-ink">
+              {e.action}: {e.from_status ?? "-"} → {e.to_status}
+            </span>
+            {e.comment && <span className="mt-0.5 block text-ink-muted">“{e.comment}”</span>}
           </li>
         ))}
       </ol>
@@ -122,10 +195,24 @@ export default function ApprovalsPage() {
 
   return (
     <>
-      <PageHeader title="Approvals" description="Draft rekomendasi dan review manager. Semua status hanya ada di aplikasi demo; tidak ada PO, perubahan stok, booking transport, atau pesan eksternal." />
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <Card className="xl:col-span-3" title="Rekomendasi">
-          <div className="mb-3"><SelectField label="Status" value={status ?? undefined} onChange={(v) => { setStatus(v); setPage(1); }} options={STATUSES.map((s) => ({ value: s, label: s.replace("_", " ") }))} /></div>
+      <PageHeader
+        eyebrow="Workflow Governance"
+        title="Approvals"
+        description="Draft rekomendasi dan review manager. Semua status hanya ada di aplikasi demo; tidak ada PO, perubahan stok, booking transport, atau pesan eksternal."
+      />
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-5">
+        <Card className="xl:col-span-3" eyebrow="Daftar Antrean" title="Rekomendasi">
+          <div className="mb-4">
+            <SelectField
+              label="Status"
+              value={status ?? undefined}
+              onChange={(v) => {
+                setStatus(v);
+                setPage(1);
+              }}
+              options={STATUSES.map((s) => ({ value: s, label: s.replace("_", " ") }))}
+            />
+          </div>
           <DataTable<Rec>
             caption="Daftar rekomendasi"
             loading={list.loading}
@@ -139,16 +226,42 @@ export default function ApprovalsPage() {
             onPageChange={setPage}
             emptyMessage="Belum ada rekomendasi. Buat draft dari jawaban Copilot."
             columns={[
-              { key: "title", header: "Judul", render: (r) => <button type="button" className="max-w-[280px] truncate text-left text-accent hover:underline" onClick={() => select(r.id)}>{r.title}</button> },
+              {
+                key: "title",
+                header: "Judul",
+                render: (r) => (
+                  <button
+                    type="button"
+                    className="max-w-[280px] truncate text-left font-medium text-link hover:underline"
+                    onClick={() => select(r.id)}
+                  >
+                    {r.title}
+                  </button>
+                ),
+              },
               { key: "type", header: "Tipe", render: (r) => TYPE_LABEL[r.type] ?? r.type },
-              { key: "created_by", header: "Dibuat oleh", render: (r) => String((r.created_by as Record<string, unknown>)?.username ?? "") },
-              { key: "updated_at", header: "Diperbarui", render: (r) => formatDateTime(r.updated_at) },
+              {
+                key: "created_by",
+                header: "Dibuat oleh",
+                render: (r) => String((r.created_by as Record<string, unknown>)?.username ?? ""),
+              },
+              {
+                key: "updated_at",
+                header: "Diperbarui",
+                render: (r) => <span className="font-mono text-xs">{formatDateTime(r.updated_at)}</span>,
+              },
               { key: "status", header: "Status", render: (r) => <StateBadge status={r.status} /> },
             ]}
           />
         </Card>
         <div className="xl:col-span-2">
-          {selected ? <RecommendationDetailCard key={selected} id={selected} onChanged={list.reload} /> : <Card><EmptyState title="Pilih rekomendasi untuk melihat detail." /></Card>}
+          {selected ? (
+            <RecommendationDetailCard key={selected} id={selected} onChanged={list.reload} />
+          ) : (
+            <Card>
+              <EmptyState title="Pilih rekomendasi untuk melihat detail." />
+            </Card>
+          )}
         </div>
       </div>
     </>

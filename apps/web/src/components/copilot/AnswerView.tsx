@@ -23,9 +23,15 @@ const CONFIDENCE: Record<string, string> = { low: "rendah", medium: "sedang", hi
 function Refs({ ids }: { ids: string[] | null | undefined }) {
   if (!ids?.length) return null;
   return (
-    <span className="ml-1 inline-flex gap-1">
+    <span className="ml-1.5 inline-flex flex-wrap gap-1">
       {ids.map((id) => (
-        <a key={id} href={`#ev-${id}`} className="rounded bg-bg px-1 text-xs text-accent hover:underline">[{id}]</a>
+        <a
+          key={id}
+          href={`#ev-${id}`}
+          className="border border-[#bdd4ea] bg-surface-ice px-1.5 py-0.5 font-mono text-[11px] text-[#015aa3] transition-colors hover:border-link"
+        >
+          [{id}]
+        </a>
       ))}
     </span>
   );
@@ -33,9 +39,11 @@ function Refs({ ids }: { ids: string[] | null | undefined }) {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="mt-3">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{title}</h3>
-      <div className="mt-1 text-sm">{children}</div>
+    <section className="mt-4">
+      <h3 className="mb-2 border-b border-hairline pb-1 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-navy-teal">
+        {title}
+      </h3>
+      <div className="text-sm leading-relaxed text-ink">{children}</div>
     </section>
   );
 }
@@ -45,53 +53,93 @@ export function AnswerView({ answer, devMode }: { answer: Answer; devMode: boole
   const [draftFor, setDraftFor] = useState<number | null>(null);
   const [tone, label] = STATUS[answer.status] ?? ["neutral", answer.status];
   const f = (answer.filters_applied ?? {}) as Record<string, string | null>;
-  const scope = [`${formatDate(f.date_from)}–${formatDate(f.date_to)}`, f.region, f.warehouse_id, f.category].filter(Boolean).join(" · ");
+  const scope = [`${formatDate(f.date_from)} - ${formatDate(f.date_to)}`, f.region, f.warehouse_id, f.category]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
+    <div className="grid grid-cols-1 gap-5 xl:grid-cols-5">
       <article className="xl:col-span-3">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5 border border-hairline bg-surface-warm px-3 py-2">
           <StatusBadge tone={tone}>{label}</StatusBadge>
-          <span className="text-xs text-muted">Intent: {answer.intent} · Filter: {scope}</span>
+          <span className="font-mono text-xs text-ink-muted">
+            Intent: {answer.intent} · Filter: {scope}
+          </span>
         </div>
         {answer.status === "ai_unavailable" && (
-          <p role="note" className="mt-2 flex gap-2 rounded-md border border-warning/40 bg-warning/10 p-2 text-xs">
-            <AlertTriangle aria-hidden className="h-4 w-4 text-warning" /> Model AI tidak tersedia. Ringkasan disusun otomatis dari data; dashboard tetap berfungsi normal.
+          <p
+            role="note"
+            className="mt-3 flex gap-2 border border-[#e5be67] border-l-[3px] border-l-[#925600] bg-[#fef7e8] p-3 text-xs text-ink"
+          >
+            <AlertTriangle aria-hidden className="h-4 w-4 shrink-0 text-warning" /> Model AI tidak tersedia. Ringkasan
+            disusun otomatis dari data; dashboard tetap berfungsi normal.
           </p>
         )}
-        <Section title="Ringkasan"><p className="whitespace-pre-wrap">{answer.summary}</p></Section>
+        <Section title="Ringkasan">
+          <p className="whitespace-pre-wrap">{answer.summary}</p>
+        </Section>
         {!!answer.facts?.length && (
           <Section title="Temuan dari data">
-            <ul className="list-disc space-y-1 pl-5">{answer.facts.map((x, i) => <li key={i}>{x.text}<Refs ids={x.evidence_ids} /></li>)}</ul>
+            <ul className="list-disc space-y-1.5 pl-5">
+              {answer.facts.map((x, i) => (
+                <li key={i}>
+                  {x.text}
+                  <Refs ids={x.evidence_ids} />
+                </li>
+              ))}
+            </ul>
           </Section>
         )}
         {!!answer.sop_references?.length && (
           <Section title="Referensi SOP">
-            <ul className="list-disc space-y-1 pl-5">{answer.sop_references.map((x, i) => <li key={i}>{x.text}<Refs ids={x.citation_ids} /></li>)}</ul>
+            <ul className="list-disc space-y-1.5 pl-5">
+              {answer.sop_references.map((x, i) => (
+                <li key={i}>
+                  {x.text}
+                  <Refs ids={x.citation_ids} />
+                </li>
+              ))}
+            </ul>
           </Section>
         )}
         {!!answer.hypotheses?.length && (
           <Section title="Kemungkinan penyebab (hipotesis)">
-            <ul className="list-disc space-y-1 pl-5">
+            <ul className="list-disc space-y-1.5 pl-5">
               {answer.hypotheses.map((x, i) => (
-                <li key={i}>{x.text} <span className="text-xs text-muted">(keyakinan {CONFIDENCE[x.confidence ?? ""] ?? x.confidence ?? "N/A"})</span><Refs ids={x.evidence_ids} /></li>
+                <li key={i}>
+                  {x.text}{" "}
+                  <span className="font-mono text-xs text-ink-muted">
+                    (keyakinan {CONFIDENCE[x.confidence ?? ""] ?? x.confidence ?? "N/A"})
+                  </span>
+                  <Refs ids={x.evidence_ids} />
+                </li>
               ))}
             </ul>
-            <p className="mt-1 text-xs text-muted">Hipotesis adalah asosiasi dari data, bukan penyebab yang terbukti.</p>
+            <p className="mt-2 text-xs text-ink-muted">
+              Hipotesis adalah asosiasi dari data, bukan penyebab yang terbukti.
+            </p>
           </Section>
         )}
         {!!answer.recommendations?.length && (
           <Section title="Rekomendasi">
-            <ul className="space-y-2">
+            <ul className="space-y-2.5">
               {answer.recommendations.map((r, i) => (
-                <li key={i}>
+                <li key={i} className="border border-hairline bg-surface-warm/60 p-3">
                   <p>{r.text}</p>
                   {r.type && hasRole("ANALYST") && draftFor !== i && (
-                    <button type="button" onClick={() => setDraftFor(i)} className="mt-1 inline-flex items-center gap-1 text-xs text-accent hover:underline">
+                    <button
+                      type="button"
+                      onClick={() => setDraftFor(i)}
+                      className="mt-2 inline-flex min-h-[32px] items-center gap-1.5 text-xs font-medium text-link hover:underline"
+                    >
                       <FilePlus2 aria-hidden className="h-3.5 w-3.5" /> Buat draft rekomendasi
                     </button>
                   )}
-                  {draftFor === i && <div className="mt-2"><RecommendationDraftForm rec={r} answer={answer} onClose={() => setDraftFor(null)} /></div>}
+                  {draftFor === i && (
+                    <div className="mt-3">
+                      <RecommendationDraftForm rec={r} answer={answer} onClose={() => setDraftFor(null)} />
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
@@ -99,20 +147,32 @@ export function AnswerView({ answer, devMode }: { answer: Answer; devMode: boole
         )}
         {!!answer.limitations?.length && (
           <Section title="Keterbatasan">
-            <ul className="list-disc space-y-1 pl-5 text-muted">{answer.limitations.map((x, i) => <li key={i}>{x}</li>)}</ul>
+            <ul className="list-disc space-y-1 pl-5 text-ink-muted">
+              {answer.limitations.map((x, i) => (
+                <li key={i}>{x}</li>
+              ))}
+            </ul>
           </Section>
         )}
         {devMode && answer.workflow && (
           <Section title="Trace agent (developer mode)">
-            <p className="text-xs text-muted">Provider {answer.workflow.provider ?? "N/A"} · model {answer.workflow.model ?? "N/A"} · {answer.workflow.tool_calls ?? 0} tool call</p>
-            <ol className="mt-1 list-decimal pl-5 text-xs">
-              {(answer.workflow.steps ?? []).map((s, i) => <li key={i}>{s.node}: {s.status} ({s.duration_ms} ms)</li>)}
+            <p className="font-mono text-xs text-ink-muted">
+              Provider {answer.workflow.provider ?? "N/A"} · model {answer.workflow.model ?? "N/A"} ·{" "}
+              {answer.workflow.tool_calls ?? 0} tool call
+            </p>
+            <ol className="mt-1.5 list-decimal pl-5 font-mono text-xs text-ink">
+              {(answer.workflow.steps ?? []).map((s, i) => (
+                <li key={i}>
+                  {s.node}: {s.status} ({s.duration_ms} ms)
+                </li>
+              ))}
             </ol>
           </Section>
         )}
       </article>
-      <aside className="xl:col-span-2" aria-label="Panel bukti">
-        <h3 className="mb-2 text-sm font-semibold">Bukti</h3>
+      <aside className="border border-hairline bg-surface-warm/50 p-4 xl:col-span-2" aria-label="Panel bukti">
+        <p className="mb-0.5 font-mono text-[11px] uppercase tracking-[0.06em] text-eyebrow-red">Verifikasi</p>
+        <h3 className="mb-3 text-base font-medium text-ink">Bukti</h3>
         <EvidencePanel evidence={answer.evidence} />
       </aside>
     </div>

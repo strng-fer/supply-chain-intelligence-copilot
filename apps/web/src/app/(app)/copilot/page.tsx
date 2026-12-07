@@ -5,15 +5,24 @@ import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { AnswerView } from "@/components/copilot/AnswerView";
 import { Card, EmptyState, ErrorState, PageHeader } from "@/components/ui/basics";
+import { btnPrimary } from "@/components/ui/controls";
 import { apiFetch, ApiError, type Schemas } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { askCopilot, type CopilotAnswer, type ProgressEvent } from "@/lib/copilotStream";
 import { useFilters } from "@/lib/filters";
 
 const SUGGESTIONS: Record<string, string[]> = {
-  Inventory: ["SKU mana yang paling berisiko stockout dalam 7 hari ke depan?", "Bagaimana aturan menghitung stock cover dan kapan SKU harus dieskalasi?"],
-  Logistics: ["Mengapa shipment terlambat meningkat? Bandingkan carrier, warehouse asal, dan wilayah tujuan."],
-  Procurement: ["Supplier mana yang performanya paling rendah? Pisahkan keterlambatan dan kekurangan kuantitas.", "Tampilkan PO overdue dan partial receipt."],
+  Inventory: [
+    "SKU mana yang paling berisiko stockout dalam 7 hari ke depan?",
+    "Bagaimana aturan menghitung stock cover dan kapan SKU harus dieskalasi?",
+  ],
+  Logistics: [
+    "Mengapa shipment terlambat meningkat? Bandingkan carrier, warehouse asal, dan wilayah tujuan.",
+  ],
+  Procurement: [
+    "Supplier mana yang performanya paling rendah? Pisahkan keterlambatan dan kekurangan kuantitas.",
+    "Tampilkan PO overdue dan partial receipt.",
+  ],
   Reports: ["Berikan ringkasan kondisi supply chain untuk filter aktif."],
 };
 
@@ -36,7 +45,11 @@ export default function CopilotPage() {
   const sessionId = useRef<string | null>(null);
 
   if (!hasRole("ANALYST")) {
-    return <Card><EmptyState title="Copilot membutuhkan role Analyst atau lebih tinggi." /></Card>;
+    return (
+      <Card>
+        <EmptyState title="Copilot membutuhkan role Analyst atau lebih tinggi." />
+      </Card>
+    );
   }
 
   async function ask(q: string) {
@@ -49,7 +62,10 @@ export default function CopilotPage() {
     const patch = (p: Partial<Turn>) => setTurns((t) => t.map((x, i) => (i === index ? { ...x, ...p } : x)));
     try {
       if (!sessionId.current) {
-        const s = await apiFetch<Schemas["SessionCreateResponse"]>("/copilot/sessions", { method: "POST", body: { title: text.slice(0, 80) } });
+        const s = await apiFetch<Schemas["SessionCreateResponse"]>("/copilot/sessions", {
+          method: "POST",
+          body: { title: text.slice(0, 80) },
+        });
         sessionId.current = s.session_id;
       }
       const answer = await askCopilot(sessionId.current, { question: text, filters, response_mode: mode }, (p) =>
@@ -65,27 +81,85 @@ export default function CopilotPage() {
 
   return (
     <>
-      <PageHeader title="AI Copilot" description="Pertanyaan dijawab dengan data dari view analytics (read-only) dan SOP demo. Filter global aktif ikut dipakai. Angka KPI dihitung oleh sistem, bukan oleh model." />
-      <Card>
-        <form onSubmit={(e) => { e.preventDefault(); void ask(question); }} className="flex flex-col gap-2">
-          <label htmlFor="q" className="text-sm font-medium">Pertanyaan</label>
-          <textarea id="q" rows={3} maxLength={1000} value={question} onChange={(e) => setQuestion(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void ask(question); } }} className="rounded-md border border-line p-2 text-sm" placeholder="Contoh: SKU mana yang paling berisiko stockout dalam 7 hari?" />
-          <div className="flex flex-wrap items-center gap-3">
-            <button type="submit" disabled={busy || !question.trim() || !!filterError} className="inline-flex items-center gap-1 rounded-md bg-accent px-3 py-1.5 text-sm text-white disabled:opacity-60">
-              {busy ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <Send aria-hidden className="h-4 w-4" />} Kirim
+      <PageHeader
+        eyebrow="Decision Support"
+        title="AI Copilot"
+        description="Pertanyaan dijawab dengan data dari view analytics (read-only) dan SOP demo. Filter global aktif ikut dipakai. Angka KPI dihitung oleh sistem, bukan oleh model."
+      />
+      <Card variant="elevated" eyebrow="Prompt Workspace">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void ask(question);
+          }}
+          className="flex flex-col gap-3"
+        >
+          <label
+            htmlFor="q"
+            className="font-mono text-[11px] uppercase tracking-[0.04em] text-navy-teal"
+          >
+            Pertanyaan
+          </label>
+          <textarea
+            id="q"
+            rows={3}
+            maxLength={1000}
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void ask(question);
+              }
+            }}
+            className="rounded-none border border-input-border bg-canvas p-3 text-sm text-ink placeholder:text-ink-muted focus:border-link"
+            placeholder="Contoh: SKU mana yang paling berisiko stockout dalam 7 hari?"
+          />
+          <div className="flex flex-wrap items-center gap-4">
+            <button type="submit" disabled={busy || !question.trim() || !!filterError} className={btnPrimary}>
+              {busy ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <Send aria-hidden className="h-4 w-4" />}{" "}
+              Kirim
             </button>
-            <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={mode === "detailed"} onChange={(e) => setMode(e.target.checked ? "detailed" : "concise")} /> Jawaban detail</label>
-            <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={devMode} onChange={(e) => setDevMode(e.target.checked)} /> Developer mode (trace)</label>
-            {filterError && <span role="alert" className="text-xs text-critical">{filterError}</span>}
+            <label className="flex min-h-[36px] cursor-pointer items-center gap-2 text-xs text-ink">
+              <input
+                type="checkbox"
+                checked={mode === "detailed"}
+                onChange={(e) => setMode(e.target.checked ? "detailed" : "concise")}
+                className="h-4 w-4 rounded-none accent-navy-teal"
+              />
+              Jawaban detail
+            </label>
+            <label className="flex min-h-[36px] cursor-pointer items-center gap-2 text-xs text-ink">
+              <input
+                type="checkbox"
+                checked={devMode}
+                onChange={(e) => setDevMode(e.target.checked)}
+                className="h-4 w-4 rounded-none accent-navy-teal"
+              />
+              Developer mode (trace)
+            </label>
+            {filterError && (
+              <span role="alert" className="font-mono text-xs text-critical">
+                {filterError}
+              </span>
+            )}
           </div>
         </form>
-        <div className="mt-3 grid gap-2 md:grid-cols-2">
+        <div className="mt-5 grid gap-3 border-t border-hairline pt-4 md:grid-cols-2">
           {Object.entries(SUGGESTIONS).map(([group, items]) => (
             <div key={group}>
-              <p className="text-xs font-medium text-muted">{group}</p>
-              <div className="mt-1 flex flex-wrap gap-1">
+              <p className="mb-1.5 font-mono text-[11px] uppercase tracking-[0.05em] text-navy-teal">{group}</p>
+              <div className="flex flex-col gap-1.5">
                 {items.map((s) => (
-                  <button key={s} type="button" disabled={busy} onClick={() => void ask(s)} className="rounded-full border border-line px-2 py-0.5 text-left text-xs hover:border-accent hover:text-accent disabled:opacity-50">{s}</button>
+                  <button
+                    key={s}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void ask(s)}
+                    className="min-h-[40px] rounded-none border border-hairline bg-surface-warm px-3 py-2 text-left text-xs leading-relaxed text-ink transition-colors hover:border-navy-teal hover:bg-canvas disabled:opacity-50"
+                  >
+                    {s}
+                  </button>
                 ))}
               </div>
             </div>
@@ -93,14 +167,29 @@ export default function CopilotPage() {
         </div>
       </Card>
 
-      <div className="mt-4 space-y-4" aria-live="polite">
-        {turns.length === 0 && <Card><EmptyState title="Belum ada pertanyaan." description="Model lokal berjalan di CPU, jadi analisis bisa memerlukan 20–90 detik." /></Card>}
+      <div className="mt-6 space-y-4" aria-live="polite">
+        {turns.length === 0 && (
+          <Card variant="warm">
+            <EmptyState
+              title="Belum ada pertanyaan."
+              description="Model lokal berjalan di CPU, jadi analisis bisa memerlukan 20-90 detik."
+            />
+          </Card>
+        )}
         {turns.map((t, i) => (
-          <Card key={i} title={t.question}>
+          <Card key={i} eyebrow="Sesi Analisis" title={t.question}>
             {!t.answer && !t.error && (
-              <div aria-busy="true" className="text-sm text-muted">
-                <p className="flex items-center gap-2"><Loader2 aria-hidden className="h-4 w-4 animate-spin" /> Menganalisis…</p>
-                <ol className="mt-2 list-decimal pl-5 text-xs">{t.progress.map((p, j) => <li key={j}>{p.node}: {p.message ?? p.status}</li>)}</ol>
+              <div aria-busy="true" className="text-sm text-ink-muted">
+                <p className="flex items-center gap-2 font-medium text-ink">
+                  <Loader2 aria-hidden className="h-4 w-4 animate-spin text-navy-teal" /> Menganalisis…
+                </p>
+                <ol className="mt-2 list-decimal space-y-1 pl-5 font-mono text-xs text-ink-muted">
+                  {t.progress.map((p, j) => (
+                    <li key={j}>
+                      {p.node}: {p.message ?? p.status}
+                    </li>
+                  ))}
+                </ol>
               </div>
             )}
             {t.error && <ErrorState error={t.error} />}
