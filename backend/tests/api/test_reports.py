@@ -3,10 +3,17 @@ from __future__ import annotations
 
 import csv
 import io
+import uuid
 
 import pytest
+from pypdf import PdfReader
 
 pytestmark = pytest.mark.db
+
+
+def _pdf_text(content: bytes) -> str:
+    reader = PdfReader(io.BytesIO(content))
+    return " ".join(" ".join((p.extract_text() or "") for p in reader.pages).split())
 
 
 def _create(client, auth, body):
@@ -72,6 +79,12 @@ def test_rep_003_missing_kpi_is_na_not_zero(client, auth):
     otif_row = next(r for r in rows if r["section"] == "kpi" and r["key"] == "otif")
     assert otif_row["current"] == "N/A"
 
+    pdf_resp = client.get(f"/api/v1/reports/{rep['id']}/export", headers=auth("analyst"), params={"format": "pdf"})
+    assert pdf_resp.status_code == 200
+    assert pdf_resp.headers["content-type"].startswith("application/pdf")
+    pdf_text = _pdf_text(pdf_resp.content)
+    assert "OTIF N/A" in pdf_text and "Delay Rate N/A" in pdf_text and "OTIF 0,00%" not in pdf_text
+
 
 def test_rep_004_exports_match_stored_content(client, auth, db):
     rep = _create(client, auth, {"filters": {"region": "Jawa"}})
@@ -100,7 +113,62 @@ def test_rep_004_exports_match_stored_content(client, auth, db):
                          ("denominator", "denominator")):
             assert row[col] == ("N/A" if k[key] is None else str(k[key])), (k["key"], col)
 
-    assert client.get(f"/api/v1/reports/{rep['id']}/export", headers=h, params={"format": "pdf"}).status_code == 422
+    r = client.get(f"/api/v1/reports/{rep['id']}/export", headers=h, params={"format": "pdf"})
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("application/pdf")
+    assert "attachment" in r.headers["content-disposition"] and ".pdf" in r.headers["content-disposition"]
+    assert r.content.startswith(b"%PDF-")
+    pdf_text = _pdf_text(r.content)
+    assert " ".join(stored["title"].split()) in pdf_text
+    assert " ".join(stored["disclaimer"].split()) in pdf_text
+    for bullet in stored["summary_bullets"]:
+        assert " ".join(bullet.split()) in pdf_text
+    for s in stored["exceptions"]["late_shipments"]:
+        assert s["shipment_id"] in pdf_text
+
+    assert client.get(f"/api/v1/reports/{rep['id']}/export", headers=h, params={"format": "xlsx"}).status_code == 422
+
+
+def test_rep_005_create_weekly_report_direct_pdf(client, auth, db):
+    h = auth("analyst")
+    r = client.post("/api/v1/reports/weekly/pdf", headers=h, json={"filters": {"region": "Jawa"}, "compare": True})
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"].startswith("application/pdf")
+    assert "attachment" in r.headers["content-disposition"] and ".pdf" in r.headers["content-disposition"]
+    assert r.content.startswith(b"%PDF-")
+
+    report_id = r.headers.get("x-report-id")
+    assert report_id
+    uuid.UUID(report_id)
+
+    row = db.execute("SELECT content FROM app.reports WHERE id = %s", (report_id,)).fetchone()
+    assert row is not None
+    stored = row["content"]
+
+    got = client.get(f"/api/v1/reports/{report_id}", headers=h)
+    assert got.status_code == 200
+    assert got.json()["content"]["filters"]["region"] == "Jawa"
+
+    pdf_text = _pdf_text(r.content)
+    assert " ".join(stored["title"].split()) in pdf_text
+    assert " ".join(stored["disclaimer"].split()) in pdf_text
+    for bullet in stored["summary_bullets"]:
+        assert " ".join(bullet.split()) in pdf_text
+
+    events = db.execute(
+        "SELECT event_type, details FROM audit.events WHERE resource = %s ORDER BY id",
+        (f"report:{report_id}",),
+    ).fetchall()
+    event_types = {ev["event_type"]: ev["details"] for ev in events}
+    assert "report.generate" in event_types
+    assert event_types.get("report.export", {}).get("format") == "pdf"
+
+    invalid = client.post(
+        "/api/v1/reports/weekly/pdf",
+        headers=h,
+        json={"filters": {"region": "Jawa' OR 1=1--"}},
+    )
+    assert invalid.status_code == 422
 
 
 def test_report_list_get_and_404(client, auth):

@@ -38,6 +38,28 @@ test("weekly report generates and exports Markdown with the disclaimer", async (
   expect(text.toLowerCase()).toContain("sintetis");
 });
 
+test("weekly report generates and exports directly to PDF", async ({ page }) => {
+  await login(page, "analyst");
+  await page.goto("/reports");
+  const [directDownload] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Buat & Export PDF" }).click(),
+  ]);
+  expect(directDownload.suggestedFilename()).toMatch(/\.pdf$/i);
+  const fs = await import("node:fs/promises");
+  const directBytes = await fs.readFile(await directDownload.path());
+  expect(directBytes.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+
+  await expect(page.getByRole("heading", { name: "Ringkasan eksekutif" })).toBeVisible();
+  const [previewDownload] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Export PDF", exact: true }).click(),
+  ]);
+  expect(previewDownload.suggestedFilename()).toMatch(/\.pdf$/i);
+  const previewBytes = await fs.readFile(await previewDownload.path());
+  expect(previewBytes.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+});
+
 test("draft → submit → manager approve, with simulated-only notice and audit trail", async ({ page, request }) => {
   const analyst = await apiToken(request, "analyst");
   const created = await request.post(`${API}/recommendations`, {

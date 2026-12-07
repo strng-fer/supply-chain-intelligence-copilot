@@ -8353,6 +8353,88 @@
         ]
       }
     },
+    "/api/v1/reports/weekly/pdf": {
+      "post": {
+        "operationId": "create_and_export_weekly_pdf_api_v1_reports_weekly_pdf_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeeklyReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "UNAUTHORIZED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Generate, save, and directly export a weekly report as PDF",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
     "/api/v1/reports/{report_id}": {
       "get": {
         "operationId": "get_report_api_v1_reports__report_id__get",
@@ -8463,7 +8545,8 @@
               "default": "md",
               "enum": [
                 "md",
-                "csv"
+                "csv",
+                "pdf"
               ],
               "title": "Format",
               "type": "string"
@@ -8473,6 +8556,7 @@
         "responses": {
           "200": {
             "content": {
+              "application/pdf": {},
               "text/csv": {},
               "text/markdown": {}
             },
@@ -8534,7 +8618,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Export a saved report as Markdown or CSV",
+        "summary": "Export a saved report as Markdown, CSV, or PDF",
         "tags": [
           "reports"
         ]

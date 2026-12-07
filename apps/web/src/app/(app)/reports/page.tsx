@@ -1,11 +1,11 @@
 "use client";
 
-import { Download, FilePlus2, Loader2 } from "lucide-react";
+import { Download, FileDown, FilePlus2, Loader2 } from "lucide-react";
 import { useState } from "react";
-import { Card, EmptyState, ErrorState, PageHeader } from "@/components/ui/basics";
+import { Card, EmptyState, ErrorState, LoadingSkeleton, PageHeader } from "@/components/ui/basics";
 import { DataTable } from "@/components/ui/DataTable";
 import { RecordTable } from "@/components/ui/RecordTable";
-import { apiFetch, apiFetchText, ApiError, type Schemas } from "@/lib/api";
+import { apiFetch, apiFetchBlob, ApiError, type Schemas } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useFilters } from "@/lib/filters";
 import { formatDate, formatDateTime, formatNumber, formatPercent, formatValue, NA } from "@/lib/format";
@@ -13,42 +13,61 @@ import { useApi } from "@/lib/useApi";
 
 type Report = Schemas["ReportDetail"];
 type ReportKpi = Schemas["ReportKpi"];
+type ExportFormat = "pdf" | "md" | "csv";
 
-function download(name: string, text: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+function downloadBlob(name: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = name;
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function downloadReportExport(reportId: string, format: ExportFormat, fallbackName: string) {
+  const { blob, filename } = await apiFetchBlob(`/reports/${reportId}/export`, { query: { format } });
+  downloadBlob(filename ?? fallbackName, blob);
 }
 
 function ReportPreview({ report }: { report: Report }) {
   const c = report.content;
-  const [exporting, setExporting] = useState<string | null>(null);
+  const [exporting, setExporting] = useState<ExportFormat | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
-  async function exportAs(format: "md" | "csv") {
+
+  async function exportAs(format: ExportFormat) {
     setExporting(format);
     setError(null);
     try {
-      const text = await apiFetchText(`/reports/${report.id}/export`, { query: { format } });
-      download(`weekly-report-${c.period.date_from}_${c.period.date_to}.${format}`, text, format === "md" ? "text/markdown" : "text/csv");
+      await downloadReportExport(report.id, format, `weekly-report-${c.period.date_from}_${c.period.date_to}.${format}`);
     } catch (e) {
       setError(e instanceof ApiError ? e : new ApiError(0, "ERROR", String(e)));
     } finally {
       setExporting(null);
     }
   }
+
   const ex = c.exceptions as Record<string, Record<string, unknown>[] | undefined>;
   return (
     <Card title={c.title} actions={
-      <span className="flex gap-2">
-        {(["md", "csv"] as const).map((f) => (
-          <button key={f} type="button" onClick={() => void exportAs(f)} disabled={!!exporting} className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 text-xs hover:bg-bg disabled:opacity-50">
+      <div className="flex flex-wrap gap-2">
+        {(["pdf", "md", "csv"] as const).map((f) => (
+          <button
+            key={f}
+            type="button"
+            onClick={() => void exportAs(f)}
+            disabled={!!exporting}
+            className={
+              f === "pdf"
+                ? "inline-flex items-center gap-1 rounded-md border border-accent/40 bg-accent/5 px-2.5 py-1 text-xs font-medium text-accent hover:bg-accent/10 disabled:opacity-50"
+                : "inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 text-xs hover:bg-bg disabled:opacity-50"
+            }
+          >
             {exporting === f ? <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" /> : <Download aria-hidden className="h-3.5 w-3.5" />} Export {f.toUpperCase()}
           </button>
         ))}
-      </span>
+      </div>
     }>
       {error && <ErrorState error={error} />}
       <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
@@ -96,13 +115,16 @@ export default function ReportsPage() {
   const { filters, error: filterError } = useFilters();
   const history = useApi<Schemas["ReportPage"]>(hasRole("ANALYST") ? "/reports" : null, { page_size: 20 });
   const [selected, setSelected] = useState<Report | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<"create" | "pdf" | null>(null);
+  const [exportingHistoryId, setExportingHistoryId] = useState<string | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
 
   if (!hasRole("ANALYST")) return <Card><EmptyState title="Reports membutuhkan role Analyst atau lebih tinggi." /></Card>;
 
+  const busy = busyAction !== null;
+
   async function generate() {
-    setBusy(true);
+    setBusyAction("create");
     setError(null);
     try {
       const r = await apiFetch<Report>("/reports/weekly", { method: "POST", body: { filters, compare: true } });
@@ -111,9 +133,35 @@ export default function ReportsPage() {
     } catch (e) {
       setError(e instanceof ApiError ? e : new ApiError(0, "ERROR", String(e)));
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
+
+  async function generateAndExportPdf() {
+    setBusyAction("pdf");
+    setError(null);
+    try {
+      const { blob, filename, headers } = await apiFetchBlob("/reports/weekly/pdf", {
+        method: "POST",
+        body: { filters, compare: true },
+      });
+      downloadBlob(filename ?? "weekly-report.pdf", blob);
+      history.reload();
+      const reportId = headers.get("x-report-id");
+      if (reportId) {
+        try {
+          setSelected(await apiFetch<Report>(`/reports/${reportId}`));
+        } catch {
+          // PDF download already succeeded; ignore transient preview refresh failures.
+        }
+      }
+    } catch (e) {
+      setError(e instanceof ApiError ? e : new ApiError(0, "ERROR", String(e)));
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   async function open(id: string) {
     setError(null);
     try {
@@ -123,24 +171,72 @@ export default function ReportsPage() {
     }
   }
 
+  async function exportHistoryPdf(id: string, periodTo: string) {
+    setExportingHistoryId(id);
+    setError(null);
+    try {
+      await downloadReportExport(id, "pdf", `weekly-report-${periodTo}-${id.slice(0, 8)}.pdf`);
+    } catch (e) {
+      setError(e instanceof ApiError ? e : new ApiError(0, "ERROR", String(e)));
+    } finally {
+      setExportingHistoryId(null);
+    }
+  }
+
   return (
     <>
       <PageHeader
         title="Reports"
         description="Weekly performance report dari kalkulasi KPI deterministik. Tanpa tanggal di filter, periode = 7 hari terakhir sampai tanggal data; periode pembanding = periode sebelumnya dengan panjang sama."
-        actions={<button type="button" onClick={() => void generate()} disabled={busy || !!filterError} className="inline-flex items-center gap-1 rounded-md bg-accent px-3 py-1.5 text-sm text-white disabled:opacity-60">{busy ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <FilePlus2 aria-hidden className="h-4 w-4" />} Buat weekly report</button>}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void generate()}
+              disabled={busy || !!filterError}
+              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-sm text-ink hover:bg-bg disabled:opacity-60"
+            >
+              {busyAction === "create" ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <FilePlus2 aria-hidden className="h-4 w-4" />} Buat weekly report
+            </button>
+            <button
+              type="button"
+              onClick={() => void generateAndExportPdf()}
+              disabled={busy || !!filterError}
+              className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent/90 disabled:opacity-60"
+            >
+              {busyAction === "pdf" ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <FileDown aria-hidden className="h-4 w-4" />} Buat &amp; Export PDF
+            </button>
+          </div>
+        }
       />
       {error && <ErrorState error={error} />}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-4">
         <Card title="Riwayat laporan" className="xl:col-span-1">
           {history.error && <ErrorState error={history.error} onRetry={history.reload} />}
+          {history.loading && <LoadingSkeleton rows={4} />}
           <ul className="space-y-1 text-sm">
             {(history.data?.items ?? []).map((r) => (
               <li key={r.id}>
-                <button type="button" onClick={() => void open(r.id)} className={`w-full rounded-md px-2 py-1 text-left hover:bg-bg ${selected?.id === r.id ? "bg-accent/10 text-accent" : ""}`}>
-                  {formatDate(r.period_from)} – {formatDate(r.period_to)}
-                  <span className="block text-xs text-muted">{formatDateTime(r.created_at)}</span>
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => void open(r.id)}
+                    className={`min-w-0 flex-1 rounded-md px-2 py-1 text-left hover:bg-bg ${selected?.id === r.id ? "bg-accent/10 text-accent" : ""}`}
+                  >
+                    <span className="block truncate">{formatDate(r.period_from)} – {formatDate(r.period_to)}</span>
+                    <span className="block text-xs text-muted">{formatDateTime(r.created_at)}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Export PDF ${r.title}`}
+                    title="Export PDF"
+                    disabled={exportingHistoryId === r.id}
+                    onClick={() => void exportHistoryPdf(r.id, r.period_to)}
+                    className="shrink-0 rounded-md border border-line p-1.5 text-muted hover:border-accent/40 hover:bg-accent/5 hover:text-accent disabled:opacity-50"
+                  >
+                    {exportingHistoryId === r.id ? <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" /> : <Download aria-hidden className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
               </li>
             ))}
           </ul>

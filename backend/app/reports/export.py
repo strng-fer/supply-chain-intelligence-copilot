@@ -1,6 +1,6 @@
-"""Markdown / CSV exports rendered only from the stored report content (REP-004).
+"""Markdown / CSV / PDF exports rendered only from the stored report content (REP-004).
 
-Missing KPI values render as "N/A" (REP-003). Both formats include the
+Missing KPI values render as "N/A" (REP-003). All formats include the
 synthetic-data disclaimer.
 """
 from __future__ import annotations
@@ -9,26 +9,30 @@ import csv
 import io
 from typing import Any
 
-from app.reports.format import NA, fmt_change, fmt_date, fmt_decimal, fmt_int, fmt_pct, fmt_value
+from app.reports.format import (
+    NA,
+    filters_text,
+    fmt_change,
+    fmt_date,
+    fmt_decimal,
+    fmt_int,
+    fmt_pct,
+    fmt_value,
+    period_text,
+)
+from app.reports.pdf import to_pdf
 
 CSV_COLUMNS = ("section", "key", "label", "unit", "current", "previous", "abs_change", "rel_change_pct",
                "numerator", "denominator", "status", "note")
+
+_filters_text = filters_text
+_period_text = period_text
+__all__ = ["CSV_COLUMNS", "to_csv", "to_markdown", "to_pdf"]
 
 
 def _md(text: Any) -> str:
     """Escape table-breaking characters in a markdown cell."""
     return str(text if text is not None else NA).replace("\\", "\\\\").replace("|", "\\|").replace("\n", " ")
-
-
-def _filters_text(filters: dict[str, Any]) -> str:
-    return (f"Region: {filters.get('region') or 'Semua'}; Gudang: {filters.get('warehouse_id') or 'Semua'}; "
-            f"Kategori: {filters.get('category') or 'Semua'}")
-
-
-def _period_text(period: dict[str, Any] | None) -> str:
-    if not period:
-        return "Tidak ada"
-    return f"{fmt_date(period['date_from'])} s.d. {fmt_date(period['date_to'])} ({period['days']} hari)"
 
 
 def to_markdown(content: dict[str, Any]) -> str:
