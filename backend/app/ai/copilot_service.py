@@ -15,8 +15,8 @@ from datetime import datetime, timezone
 from sqlalchemy import text
 
 from app.ai.graph import CopilotContext, run_graph
+from app.ai.model_settings import load_effective_ai_config
 from app.ai.providers import get_chat_model, get_embedding_model
-from app.ai.settings import ai_config
 from app.analytics.filters import ResolvedFilters
 from app.audit import record_event_now
 from app.core.logging import get_logger
@@ -116,13 +116,13 @@ def _audit(*, user: CurrentUser, session_id: str, answer: CopilotAnswer, ctx: Co
 def answer_question(*, session_id: str, user: CurrentUser, question: str, filters: ResolvedFilters,
                     response_mode: str = "concise", progress_callback=None) -> CopilotAnswer:
     """Run the Copilot graph for one question and persist + audit the exchange."""
-    cfg = ai_config()
     message_id = str(uuid.uuid4())
     engine = get_app_engine()
     with engine.connect() as conn:
+        cfg = load_effective_ai_config(conn)
         ctx = CopilotContext(
             question=question, user=user, filters=filters, response_mode=response_mode,
-            chat=get_chat_model(), embedder=get_embedding_model(), config=cfg, db=conn,
+            chat=get_chat_model(cfg), embedder=get_embedding_model(cfg), config=cfg, db=conn,
             progress_callback=progress_callback,
         )
         ctx = run_graph(ctx)

@@ -76,7 +76,7 @@ function handleUnauthorized(status: number, path: string) {
 }
 
 export interface FetchOptions {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   query?: Query;
   body?: unknown;
   signal?: AbortSignal;

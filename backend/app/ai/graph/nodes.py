@@ -494,6 +494,8 @@ def redact_secrets(text: str, secrets: list[str]) -> str:
 
 def _redact_all(ctx: CopilotContext) -> None:
     secrets = _secret_values()
+    if ctx.config.llm_api_key and len(ctx.config.llm_api_key) >= 6:
+        secrets.append(ctx.config.llm_api_key)
     ctx.summary = redact_secrets(ctx.summary, secrets)
     for f in ctx.facts:
         f["text"] = redact_secrets(f["text"], secrets)

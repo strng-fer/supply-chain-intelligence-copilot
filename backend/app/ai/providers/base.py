@@ -8,6 +8,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from typing import Any, Protocol, TypeVar, runtime_checkable
+from urllib.parse import urlparse
 
 from app.core.logging import get_logger
 
@@ -85,3 +86,10 @@ def with_retries(fn: Callable[[], T], *, attempts: int, provider: str, model: st
 
 def describe(provider: str, model: str) -> dict[str, Any]:
     return {"provider": provider, "model": model}
+
+
+def normalize_v1_base_url(base_url: str) -> str:
+    """Append /v1 only when no path prefix is present (preserves paths like /v1beta/openai)."""
+    base = base_url.rstrip("/")
+    parsed = urlparse(base)
+    return f"{base}/v1" if parsed.path in ("", "/") else base

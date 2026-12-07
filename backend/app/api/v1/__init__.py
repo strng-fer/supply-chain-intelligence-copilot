@@ -11,7 +11,7 @@ import importlib
 
 from fastapi import APIRouter
 
-from app.api.v1 import admin, analytics, auth, health, recommendations, reports
+from app.api.v1 import admin, analytics, auth, health, llm_settings, recommendations, reports
 from app.core.logging import get_logger
 
 log = get_logger("api")
@@ -20,7 +20,7 @@ OPTIONAL_ROUTER_MODULES = ("copilot", "knowledge")
 
 def build_api_router() -> tuple[APIRouter, list[str]]:
     api = APIRouter(prefix="/api/v1")
-    for module in (health, auth, analytics, reports, recommendations, admin):
+    for module in (health, auth, analytics, reports, recommendations, admin, llm_settings):
         api.include_router(module.router)
     loaded: list[str] = []
     for name in OPTIONAL_ROUTER_MODULES:

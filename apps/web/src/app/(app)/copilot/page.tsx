@@ -1,15 +1,17 @@
 "use client";
 
-import { Loader2, Send } from "lucide-react";
+import { Loader2, Send, Settings } from "lucide-react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { AnswerView } from "@/components/copilot/AnswerView";
 import { Card, EmptyState, ErrorState, PageHeader } from "@/components/ui/basics";
-import { btnPrimary } from "@/components/ui/controls";
+import { btnOutline, btnPrimary } from "@/components/ui/controls";
 import { apiFetch, ApiError, type Schemas } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { askCopilot, type CopilotAnswer, type ProgressEvent } from "@/lib/copilotStream";
 import { useFilters } from "@/lib/filters";
+import { useApi } from "@/lib/useApi";
 
 const SUGGESTIONS: Record<string, string[]> = {
   Inventory: [
@@ -35,8 +37,9 @@ interface Turn {
 
 export default function CopilotPage() {
   const { hasRole } = useAuth();
-  const { filters, error: filterError } = useFilters();
+  const { filters, withFilters, error: filterError } = useFilters();
   const params = useSearchParams();
+  const activeModel = useApi<Schemas["ActiveModelResponse"]>(hasRole("ANALYST") ? "/copilot/model" : null);
   const [question, setQuestion] = useState(params.get("q") ?? "");
   const [mode, setMode] = useState<"concise" | "detailed">("concise");
   const [devMode, setDevMode] = useState(false);
@@ -85,6 +88,29 @@ export default function CopilotPage() {
         eyebrow="Decision Support"
         title="AI Copilot"
         description="Pertanyaan dijawab dengan data dari view analytics (read-only) dan SOP demo. Filter global aktif ikut dipakai. Angka KPI dihitung oleh sistem, bukan oleh model."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {activeModel.data && (
+              <span className="rounded-none border border-hairline bg-canvas px-3 py-2 font-mono text-xs text-ink-muted">
+                Model aktif:{" "}
+                <span className="font-medium text-ink">
+                  {activeModel.data.configured
+                    ? `${activeModel.data.provider} · ${activeModel.data.model}`
+                    : "Belum dikonfigurasi"}
+                </span>
+              </span>
+            )}
+            {hasRole("MANAGER") && (
+              <Link
+                href={withFilters("/admin?tab=model")}
+                className={`${btnOutline} min-h-[44px] sm:min-h-[44px]`}
+              >
+                <Settings aria-hidden className="h-3.5 w-3.5" />
+                Ganti model
+              </Link>
+            )}
+          </div>
+        }
       />
       <Card variant="elevated" eyebrow="Prompt Workspace">
         <form
@@ -172,7 +198,11 @@ export default function CopilotPage() {
           <Card variant="warm">
             <EmptyState
               title="Belum ada pertanyaan."
-              description="Model lokal berjalan di CPU, jadi analisis bisa memerlukan 20-90 detik."
+              description={
+                activeModel.data && activeModel.data.provider !== "ollama"
+                  ? `Menggunakan provider ${activeModel.data.provider} (${activeModel.data.model}). Pilih salah satu contoh atau ketik pertanyaan Anda.`
+                  : "Model lokal berjalan di CPU, jadi analisis bisa memerlukan 20 sampai 90 detik."
+              }
             />
           </Card>
         )}

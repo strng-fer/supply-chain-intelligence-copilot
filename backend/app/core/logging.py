@@ -18,10 +18,11 @@ from app.core.context import get_request_id
 # Key names whose last segment is sensitive (e.g. password, access_token, x-api-key);
 # "token_count" or "tokens_used" are not masked.
 SENSITIVE_KEY = re.compile(
-    r"(^|[_-])(pass(word|wd)?|secret|secret_key|token|authorization|api[_-]?key|apikey|cookie|credentials?)$",
+    r"(^|[_-])(pass(word|wd)?|secret|secret_key|token|authorization|api[_-]?key|apikey|ciphertext|cookie|credentials?)$",
     re.I,
 )
 _BEARER = re.compile(r"(?i)bearer\s+[A-Za-z0-9._~+/=-]+")
+_PROVIDER_KEY = re.compile(r"\b(sk-ant-[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9_-]{16,})")
 _KV_SECRET = re.compile(r"(?i)\b(password|passwd|secret|token|api[_-]?key)\s*[=:]\s*[^\s,;&]+")
 _URL_PASSWORD = re.compile(r"(://[^:/@\s]+:)[^@\s]+@")
 REDACTED = "***"
@@ -32,6 +33,7 @@ _STD_ATTRS = set(vars(logging.LogRecord("", 0, "", 0, "", None, None))) | {"mess
 
 def redact_text(text: str) -> str:
     text = _BEARER.sub("Bearer " + REDACTED, text)
+    text = _PROVIDER_KEY.sub(REDACTED, text)
     text = _KV_SECRET.sub(lambda m: f"{m.group(1)}={REDACTED}", text)
     return _URL_PASSWORD.sub(lambda m: m.group(1) + REDACTED + "@", text)
 

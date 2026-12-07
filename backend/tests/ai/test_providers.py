@@ -8,6 +8,7 @@ import httpx
 import pytest
 
 from app.ai.providers import (
+    AnthropicChatModel,
     DisabledChatModel,
     build_chat_model,
     build_embedding_model,
@@ -20,6 +21,7 @@ from app.ai.providers.fake import FailingChatModel, FakeChatModel, FakeEmbedding
 from app.ai.providers.ollama import OllamaChatModel, OllamaEmbeddingModel
 from app.ai.providers.openai_compat import OpenAICompatChatModel
 from app.ai.settings import ai_config
+from app.core.logging import redact_text
 
 MSGS = [{"role": "system", "content": "TASK: classify"}, {"role": "user", "content": "halo"}]
 
@@ -218,3 +220,79 @@ def test_fake_embedder_deterministic_normalized_and_similarity_ordered():
     assert _cos(v1[0], v1[1]) > _cos(v1[0], v1[2])
     assert _cos(v1[0], v1[2]) == 0.0
     assert len(e1.embed([""])[0]) == 1024
+
+
+def test_anthropic_chat_model_headers_payload_and_errors():
+    secret = "sk-ant-api03-SECRET-TOKEN-999"
+    seen = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(req)
+        if req.url.path == "/v1/models":
+            return httpx.Response(200, json={"data": [{"id": "claude-sonnet-4-5"}]})
+        return httpx.Response(200, json={"content": [{"type": "text", "text": '{"ok": true}'}]})
+
+    with pytest.raises(ValueError):
+        AnthropicChatModel("https://api.anthropic.com", "claude-sonnet-4-5", "")
+
+    m = AnthropicChatModel(
+        "https://api.anthropic.com",
+        "claude-sonnet-4-5",
+        secret,
+        transport=httpx.MockTransport(handler),
+        backoff_s=0,
+    )
+    assert isinstance(m, ChatModel)
+    assert m.complete(MSGS) == '{"ok": true}'
+    assert seen[0].url.path == "/v1/messages"
+    assert seen[0].headers["x-api-key"] == secret
+    assert seen[0].headers["anthropic-version"] == "2023-06-01"
+    body = json.loads(seen[0].content)
+    assert body["model"] == "claude-sonnet-4-5"
+    assert "TASK: classify" in body["system"] and "JSON" in body["system"]
+    assert body["messages"] == [{"role": "user", "content": "halo"}]
+    assert m.health() is True
+    assert secret not in repr(m) and secret not in json.dumps(m.info())
+
+    bad = AnthropicChatModel(
+        "https://api.anthropic.com",
+        "claude-sonnet-4-5",
+        secret,
+        transport=httpx.MockTransport(lambda r: httpx.Response(401, json={"error": {"message": "invalid"}})),
+        backoff_s=0,
+    )
+    with pytest.raises(ModelUnavailable) as err:
+        bad.complete(MSGS)
+    assert secret not in str(err.value)
+
+
+def test_openai_compat_preserves_custom_path_and_provider_names():
+    seen = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(req)
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"ok": 1}'}}]})
+
+    gemini = OpenAICompatChatModel(
+        "https://generativelanguage.googleapis.com/v1beta/openai",
+        "gemini-2.5-flash",
+        "AIza-test-key-12345",
+        transport=httpx.MockTransport(handler),
+        backoff_s=0,
+    )
+    assert gemini.complete(MSGS) == '{"ok": 1}'
+    assert seen[0].url.path == "/v1beta/openai/chat/completions"
+
+    base = ai_config()
+    for pname in ("openai", "deepseek", "anthropic"):
+        no_key = type(base)(**{**base.__dict__, "llm_provider": pname, "llm_model": "m-1", "llm_api_key": ""})
+        assert isinstance(build_chat_model(no_key), DisabledChatModel)
+        with_key = type(base)(**{**base.__dict__, "llm_provider": pname, "llm_model": "m-1", "llm_api_key": "sk-key-123456"})
+        built = build_chat_model(with_key)
+        assert built.info() == {"provider": pname, "model": "m-1"}
+
+
+def test_redact_text_masks_provider_api_keys():
+    msg = "failed with sk-ant-api03-abcdef123456 and sk-proj-1234567890abcdef1234"
+    redacted = redact_text(msg)
+    assert "abcdef123456" not in redacted and "1234567890abcdef" not in redacted

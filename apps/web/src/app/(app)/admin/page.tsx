@@ -1,7 +1,9 @@
 "use client";
 
 import { Loader2, RefreshCw } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { ModelSettingsPanel } from "@/components/admin/ModelSettingsPanel";
 import { StatusBadge } from "@/components/ui/badges";
 import { Card, EmptyState, ErrorState, LoadingSkeleton, PageHeader } from "@/components/ui/basics";
 import { btnDark, inputCls } from "@/components/ui/controls";
@@ -266,15 +268,30 @@ function SystemAndUsers() {
 
 export default function AdminPage() {
   const { hasRole } = useAuth();
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const isAdmin = hasRole("ADMIN");
-  const tabs = isAdmin
+  const tabs: [string, string][] = isAdmin
     ? [
         ["system", "Sistem & user"],
+        ["model", "Pengaturan Model AI"],
         ["knowledge", "Knowledge sources"],
         ["audit", "Audit log"],
       ]
-    : [["audit", "Audit log"]];
-  const [tab, setTab] = useState(tabs[0][0]);
+    : [
+        ["audit", "Audit log"],
+        ["model", "Pengaturan Model AI"],
+      ];
+  const reqTab = params.get("tab");
+  const tab = reqTab && tabs.some(([k]) => k === reqTab) ? reqTab : tabs[0][0];
+
+  function selectTab(nextTab: string) {
+    const next = new URLSearchParams(params.toString());
+    next.set("tab", nextTab);
+    router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+  }
+
   if (!hasRole("MANAGER")) {
     return (
       <Card>
@@ -286,10 +303,14 @@ export default function AdminPage() {
     <>
       <PageHeader
         eyebrow="System & Audit"
-        title={isAdmin ? "Admin" : "Audit"}
-        description="Konfigurasi demo, sumber SOP, dan jejak audit. Audit bersifat append-only."
+        title={isAdmin ? "Admin & Pengaturan Model" : "Audit & Pengaturan Model"}
+        description={
+          isAdmin
+            ? "Pengaturan model LLM Copilot, konfigurasi sistem, sumber SOP, dan jejak audit append-only."
+            : "Jejak audit append-only dan pengaturan provider serta model LLM untuk AI Copilot."
+        }
       />
-      <div className="mb-4">
+      <div className="mb-4 max-w-full overflow-x-auto">
         <div
           role="tablist"
           aria-label="Bagian admin"
@@ -302,8 +323,8 @@ export default function AdminPage() {
               type="button"
               role="tab"
               aria-selected={tab === k}
-              onClick={() => setTab(k)}
-              className={`min-h-[40px] rounded-[20px] px-4 py-2 text-sm transition-colors ${
+              onClick={() => selectTab(k)}
+              className={`min-h-[44px] whitespace-nowrap rounded-[20px] px-4 py-2 text-sm transition-colors ${
                 tab === k
                   ? "bg-canvas font-bold text-ink"
                   : "bg-navy-pill font-medium text-white hover:bg-navy-panel"
@@ -315,7 +336,15 @@ export default function AdminPage() {
         </div>
       </div>
       <div role="tabpanel">
-        {tab === "system" ? <SystemAndUsers /> : tab === "knowledge" ? <Knowledge /> : <AuditLog />}
+        {tab === "system" ? (
+          <SystemAndUsers />
+        ) : tab === "model" ? (
+          <ModelSettingsPanel />
+        ) : tab === "knowledge" ? (
+          <Knowledge />
+        ) : (
+          <AuditLog />
+        )}
       </div>
     </>
   );
