@@ -85,7 +85,8 @@ flowchart TD
   B --> C{Route intent<br/>keyword rules first}
   C -->|KPI / trend| D[Run approved KPI templates]
   C -->|SOP question| E[Retrieve SOP sections]
-  C -->|Why? / RCA| D & E
+  C -->|Why? / RCA| D
+  C -->|Why? / RCA| E
   C -->|Unsupported, e.g. financial loss| X[Abstain and explain missing data]
   C -->|Ambiguous| Y[Ask a clarifying question]
   D --> F[Facts computed by code]
