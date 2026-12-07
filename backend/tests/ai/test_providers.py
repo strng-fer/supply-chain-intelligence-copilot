@@ -296,3 +296,40 @@ def test_redact_text_masks_provider_api_keys():
     msg = "failed with sk-ant-api03-abcdef123456 and sk-proj-1234567890abcdef1234"
     redacted = redact_text(msg)
     assert "abcdef123456" not in redacted and "1234567890abcdef" not in redacted
+
+
+def test_openai_compat_sends_stream_false_and_parses_sse_and_list_content():
+    seen = []
+
+    def sse_handler(req: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(req.content))
+        body = (
+            'data: {"choices":[{"delta":{"role":"assistant"}}]}\n\n'
+            'data: {"choices":[{"delta":{"content":"{\\"summary\\":"}}]}\n\n'
+            'data: {"choices":[{"delta":{"content":[{"type":"text","text":" \\"ok\\"}"}]}}]}\n\n'
+            'data: [DONE]\n\n'
+        )
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, text=body)
+
+    m = OpenAICompatChatModel("http://compat.test", "m-1", "sk-test-123456",
+                              transport=httpx.MockTransport(sse_handler), backoff_s=0)
+    assert m.complete(MSGS) == '{"summary": "ok"}'
+    assert seen[0]["stream"] is False
+
+
+def test_openai_compat_retries_without_response_format_on_400():
+    payloads = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        body = json.loads(req.content)
+        payloads.append(body)
+        if "response_format" in body:
+            return httpx.Response(400, json={"error": {"message": "response_format not supported"}})
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"summary": "fallback"}'}}]})
+
+    m = OpenAICompatChatModel("http://compat.test", "m-1", "sk-test-123456",
+                              transport=httpx.MockTransport(handler), backoff_s=0)
+    assert m.complete(MSGS, json_mode=True) == '{"summary": "fallback"}'
+    assert len(payloads) == 2
+    assert "response_format" in payloads[0]
+    assert "response_format" not in payloads[1]

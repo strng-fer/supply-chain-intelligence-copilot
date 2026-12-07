@@ -54,7 +54,7 @@ def test_every_template_runs_with_full_evidence(app_conn, default_filters, name)
     e = r.evidence
     assert e.evidence_id == "A3" and e.query_id == f"tpl.{name}" and e.title
     assert "analytics." in e.sql and "ops." not in e.sql
-    if name != "stockout_top":  # inventory risk is point-in-time at AS_OF (no date window)
+    if name not in ("stockout_top", "inventory_health"):  # inventory risk/health is point-in-time at AS_OF (no date window)
         assert ":date_from" in e.sql
     assert e.filters == default_filters.as_dict()
     assert e.params["date_from"] == default_filters.date_from.isoformat()
@@ -187,3 +187,16 @@ def test_formatting_helpers():
     assert fmt_pct(26.04) == "26,0%" and fmt_pct(None) == "N/A"
     assert fmt_idr(12500000) == "Rp 12.500.000"
     assert fmt_date(date(2026, 12, 6)) == "06 Des 2026" and fmt_date("2026-08-01") == "01 Agu 2026"
+
+
+def test_inventory_health_returns_categories_and_safest_skus(app_conn, default_filters):
+    from app.ai.tools.kpi_tools import inventory_health
+
+    r = inventory_health(app_conn, default_filters, evidence_id="A9")
+    rows = r.evidence.rows
+    cats = [x for x in rows if x["row_kind"] == "category"]
+    safest = [x for x in rows if x["row_kind"] == "safest_sku"]
+    assert cats, "expected category health rows"
+    assert safest, "expected at least one OK SKU"
+    assert all(x["risk_status"] == "OK" for x in safest)
+    assert any("berstatus aman (OK" in f for f in r.facts)

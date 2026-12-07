@@ -34,6 +34,38 @@ class SessionCreateRequest(BaseModel):
     title: str | None = Field(default=None, max_length=200)
 
 
+class SessionUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = Field(default=None, max_length=200)
+    archived: bool | None = None
+
+
+class SessionDeleteResponse(BaseModel):
+    deleted: bool = True
+    session_id: str
+
+
+class SummaryActionItem(BaseModel):
+    text: str
+    priority: Literal["high", "medium", "low"] = "medium"
+
+
+class SessionExecutiveSummary(BaseModel):
+    title: str
+    executive_summary: str
+    key_findings: list[str] = Field(default_factory=list)
+    risks_and_issues: list[str] = Field(default_factory=list)
+    action_items: list[SummaryActionItem] = Field(default_factory=list)
+    open_questions: list[str] = Field(default_factory=list)
+    turn_count: int = 0
+    status: Literal["completed", "partial", "ai_unavailable"] = "completed"
+    provider: str = ""
+    model: str = ""
+    generated_at: str
+    note: str | None = None
+
+
 # ---------------------------------------------------------------- answer parts
 
 class Fact(BaseModel):
@@ -126,7 +158,12 @@ class SessionSummary(BaseModel):
     session_id: str
     title: str | None = None
     created_at: str
+    updated_at: str | None = None
+    archived_at: str | None = None
+    is_archived: bool = False
     message_count: int = 0
+    last_message_preview: str | None = None
+    has_summary: bool = False
 
 
 class SessionCreateResponse(BaseModel):
@@ -137,6 +174,8 @@ class SessionCreateResponse(BaseModel):
 class SessionListResponse(BaseModel):
     items: list[SessionSummary] = Field(default_factory=list)
     total: int = 0
+    active_count: int = 0
+    archived_count: int = 0
 
 
 class SessionMessage(BaseModel):
@@ -151,12 +190,18 @@ class SessionDetailResponse(BaseModel):
     session_id: str
     title: str | None = None
     created_at: str
+    updated_at: str | None = None
+    archived_at: str | None = None
+    is_archived: bool = False
+    session_summary: SessionExecutiveSummary | None = None
+    summary_updated_at: str | None = None
     messages: list[SessionMessage] = Field(default_factory=list)
 
 
 __all__ = [
     "AnalyticsEvidenceOut", "Confidence", "CopilotAnswer", "CopilotRequest", "DocumentEvidenceOut", "Evidence",
     "Fact", "Hypothesis", "Intent", "Recommendation", "RecommendationType", "SessionCreateRequest",
-    "SessionCreateResponse", "SessionDetailResponse", "SessionListResponse", "SessionMessage", "SessionSummary",
-    "SopReference", "Status", "Workflow", "WorkflowStep",
+    "SessionCreateResponse", "SessionDeleteResponse", "SessionDetailResponse", "SessionExecutiveSummary",
+    "SessionListResponse", "SessionMessage", "SessionSummary", "SessionUpdateRequest", "SopReference", "Status",
+    "SummaryActionItem", "Workflow", "WorkflowStep",
 ]

@@ -133,9 +133,11 @@ export interface paths {
         };
         /** Session with its messages */
         get: operations["get_session_api_v1_copilot_sessions__session_id__get"];
-        put?: never;
+        /** Rename, archive, or restore a Copilot session */
+        put: operations["update_session_api_v1_copilot_sessions__session_id__put"];
         post?: never;
-        delete?: never;
+        /** Delete an owned Copilot session */
+        delete: operations["delete_session_api_v1_copilot_sessions__session_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -152,6 +154,23 @@ export interface paths {
         put?: never;
         /** Ask the Copilot a question (append ?stream=true for SSE) */
         post: operations["post_message_api_v1_copilot_sessions__session_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/copilot/sessions/{session_id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create or refresh an executive summary across the entire Copilot session */
+        post: operations["create_session_summary_api_v1_copilot_sessions__session_id__summary_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2154,19 +2173,91 @@ export interface components {
             /** Session Id */
             session_id: string;
         };
+        /** SessionDeleteResponse */
+        SessionDeleteResponse: {
+            /**
+             * Deleted
+             * @default true
+             */
+            deleted: boolean;
+            /** Session Id */
+            session_id: string;
+        };
         /** SessionDetailResponse */
         SessionDetailResponse: {
+            /** Archived At */
+            archived_at?: string | null;
             /** Created At */
             created_at: string;
+            /**
+             * Is Archived
+             * @default false
+             */
+            is_archived: boolean;
             /** Messages */
             messages?: components["schemas"]["SessionMessage"][];
             /** Session Id */
             session_id: string;
+            session_summary?: components["schemas"]["SessionExecutiveSummary"] | null;
+            /** Summary Updated At */
+            summary_updated_at?: string | null;
             /** Title */
             title?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** SessionExecutiveSummary */
+        SessionExecutiveSummary: {
+            /** Action Items */
+            action_items?: components["schemas"]["SummaryActionItem"][];
+            /** Executive Summary */
+            executive_summary: string;
+            /** Generated At */
+            generated_at: string;
+            /** Key Findings */
+            key_findings?: string[];
+            /**
+             * Model
+             * @default
+             */
+            model: string;
+            /** Note */
+            note?: string | null;
+            /** Open Questions */
+            open_questions?: string[];
+            /**
+             * Provider
+             * @default
+             */
+            provider: string;
+            /** Risks And Issues */
+            risks_and_issues?: string[];
+            /**
+             * Status
+             * @default completed
+             * @enum {string}
+             */
+            status: "completed" | "partial" | "ai_unavailable";
+            /** Title */
+            title: string;
+            /**
+             * Turn Count
+             * @default 0
+             */
+            turn_count: number;
         };
         /** SessionListResponse */
         SessionListResponse: {
+            /**
+             * Active Count
+             * @default 0
+             */
+            active_count: number;
+            /**
+             * Archived Count
+             * @default 0
+             */
+            archived_count: number;
             /** Items */
             items?: components["schemas"]["SessionSummary"][];
             /**
@@ -2192,8 +2283,22 @@ export interface components {
         };
         /** SessionSummary */
         SessionSummary: {
+            /** Archived At */
+            archived_at?: string | null;
             /** Created At */
             created_at: string;
+            /**
+             * Has Summary
+             * @default false
+             */
+            has_summary: boolean;
+            /**
+             * Is Archived
+             * @default false
+             */
+            is_archived: boolean;
+            /** Last Message Preview */
+            last_message_preview?: string | null;
             /**
              * Message Count
              * @default 0
@@ -2201,6 +2306,15 @@ export interface components {
             message_count: number;
             /** Session Id */
             session_id: string;
+            /** Title */
+            title?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** SessionUpdateRequest */
+        SessionUpdateRequest: {
+            /** Archived */
+            archived?: boolean | null;
             /** Title */
             title?: string | null;
         };
@@ -2390,6 +2504,17 @@ export interface components {
             warehouse_id: string;
             /** Warehouse Name */
             warehouse_name: string;
+        };
+        /** SummaryActionItem */
+        SummaryActionItem: {
+            /**
+             * Priority
+             * @default medium
+             * @enum {string}
+             */
+            priority: "high" | "medium" | "low";
+            /** Text */
+            text: string;
         };
         /** SupplierRef */
         SupplierRef: {
@@ -3036,7 +3161,10 @@ export interface operations {
     };
     list_sessions_api_v1_copilot_sessions_get: {
         parameters: {
-            query?: never;
+            query?: {
+                archived?: "active" | "archived" | "all";
+                q?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3235,6 +3363,144 @@ export interface operations {
             };
         };
     };
+    update_session_api_v1_copilot_sessions__session_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionSummary"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_session_api_v1_copilot_sessions__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionDeleteResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     post_message_api_v1_copilot_sessions__session_id__messages_post: {
         parameters: {
             query?: {
@@ -3260,6 +3526,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CopilotAnswer"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_session_summary_api_v1_copilot_sessions__session_id__summary_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionExecutiveSummary"];
                 };
             };
             /** @description UNAUTHORIZED */

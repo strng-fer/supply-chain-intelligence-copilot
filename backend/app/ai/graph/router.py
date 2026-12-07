@@ -15,14 +15,25 @@ from app.ai.tools.kpi_tools import TEMPLATES
 
 # Multi-word phrases use \s+; single words use \b boundaries. All matched case-insensitively.
 _UNSUPPORTED = [r"kerugian\s+finansial", r"financial\s+loss", r"\bprofit\b", r"\bpenalti\b", r"\bpenalty\b",
-                r"revenue\s+loss", r"lost\s+sales", r"biaya\s+keterlambatan", r"cost\s+of\s+delay", r"churn"]
+                r"revenue\s+loss", r"lost\s+sales", r"biaya\s+keterlambatan", r"cost\s+of\s+delay", r"churn",
+                r"\buntung\b", r"keuntungan", r"\blaba\b", r"\bmargin\b", r"\bomzet\b", r"\brevenue\b", r"\bpendapatan\b"]
+_GREETING = [
+    r"^(hi|hai|halo|hello|hey|yo|pagi|siang|sore|malam|tes|test)[!.,?\s]*$",
+    r"^selamat\s+(pagi|siang|sore|malam)[!.,?\s]*$",
+    r"^(terima\s+kasih|makasih|thanks|thank\s+you)[!.,?\s]*$",
+    r"(kamu\s+siapa|siapa\s+kamu|bisa\s+(bantu|ngapain)\s+apa|apa\s+yang\s+bisa\s+(kamu|anda)\s+(lakukan|bantu)|fitur\s+copilot)",
+]
 _REPORT = [r"\blaporan\b", r"\breport\b", r"\bweekly\b", r"mingguan"]
 _RCA = [r"\bmengapa\b", r"\bkenapa\b", r"\bwhy\b", r"penyebab", r"\brca\b", r"root\s+cause", r"akar\s+masalah"]
 _TREND = [r"\btren\b", r"\btrend\b", r"per\s+hari", r"harian", r"over\s+time", r"dari\s+hari\s+ke\s+hari"]
 
 # data topics -> (patterns, template list)
 _TOPIC_PATTERNS: dict[str, list[str]] = {
-    "stockout": [r"\bstok\b", r"stockout", r"stock\s*out", r"persediaan", r"\binventory\b", r"\binventaris\b",
+    "inventory_safe": [
+        r"(paling|ter)\s*aman", r"tidak\s+stock\s*out", r"aman\s+dari\s+stock\s*out",
+        r"stok\s+sehat", r"stock\s+sehat", r"surplus\s+stok",
+    ],
+    "stockout": [r"\bstok\b", r"\bstock\b", r"stockout", r"stock\s*out", r"persediaan", r"\binventory\b", r"\binventaris\b",
                  r"safety\s+stock", r"stock\s+cover", r"stok\s+aman", r"\bsku\b"],
     "late": [r"terlambat", r"keterlambatan", r"\bdelay(ed)?\b", r"\blate\b", r"pengiriman", r"\bshipment", r"\bkirim",
              r"\bcarrier\b", r"\bkurir\b"],
@@ -30,9 +41,15 @@ _TOPIC_PATTERNS: dict[str, list[str]] = {
     "po": [r"\bpo\b", r"purchase\s+order", r"\breceiving\b", r"penerimaan", r"partial\s+receipt", r"penerimaan\s+parsial",
            r"overdue", r"\bgoods\s+receipt"],
     "kpi": [r"\botif\b", r"fill\s*rate", r"\bkpi\b", r"\bfill\b"],
-    "summary": [r"ringkasan", r"kondisi", r"\bhealth\b", r"overview", r"kesehatan", r"keseluruhan", r"executive"],
+    "summary": [
+        r"ringkasan", r"kondisi", r"\bhealth\b", r"overview", r"kesehatan", r"keseluruhan", r"executive",
+        r"masalah\s+utama", r"perlu\s+diperhatikan", r"butuh\s+perhatian", r"ada\s+isu", r"\bprioritas\b",
+        r"\balert\b", r"status\s+hari\s+ini", r"cek\s+kondisi", r"evaluasi", r"\brangkum", r"\bringkas",
+        r"performa\s+keseluruhan", r"kinerja\s+keseluruhan",
+    ],
 }
 _TOPIC_TEMPLATES: dict[str, list[str]] = {
+    "inventory_safe": ["inventory_health", "kpi_summary"],
     "stockout": ["stockout_top", "kpi_summary"],
     "late": ["late_breakdown"],
     "supplier": ["supplier_performance"],
@@ -66,6 +83,7 @@ class RouteDecision:
     rag_query: str | None = None
     conclusive: bool = True
     reason: str = ""
+    is_greeting: bool = False
 
 
 def _dedup(names: list[str]) -> list[str]:
@@ -93,6 +111,10 @@ def route_rules(question: str) -> RouteDecision:
     # detect data topics
     topics = [t for t, pats in _TOPIC_PATTERNS.items() if _any(pats, low)]
 
+    if "inventory_safe" in topics and "stockout" in topics:
+        if not re.search(r"berisiko|risiko|\bkritis\b|\bcritical\b|kurang|habis", low):
+            topics = [t for t in topics if t != "stockout"]
+
     # stockout phrased as a rule question ("bagaimana menghitung / aturan / kapan harus") with no data ask -> SOP.
     sop_only_stockout = False
     if "stockout" in topics and _any(_SOP_RULE_PHRASING, low) and not data_ask:
@@ -103,6 +125,10 @@ def route_rules(question: str) -> RouteDecision:
     if _any(_REPORT, low):
         templates = _dedup(["kpi_summary", "late_breakdown", "stockout_top", "supplier_performance"])
         return RouteDecision("report", templates, reason="report request")
+
+    # 2b. Conversational greeting / thanks / capability question (only when no analytical or SOP cue exists).
+    if not topics and not trend_cue and not sop_cue and not rca_cue and _any(_GREETING, low):
+        return RouteDecision("clarification", conclusive=True, reason="greeting", is_greeting=True)
 
     # Build template plan from topics.
     templates: list[str] = []

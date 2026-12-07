@@ -311,3 +311,39 @@ def test_agent_008_copilot_never_creates_recommendations(app_conn, make_session,
     sid = make_session("analyst")
     _ask(sid, users["analyst"], "Mengapa shipment terlambat meningkat? Bandingkan carrier.", filters)
     assert _recommendation_count(app_conn) == before
+
+
+def test_greeting_and_broad_operational_and_safe_stock_routing(make_session, users, filters):
+    sid = make_session("analyst")
+    greet_ans = _ask(sid, users["analyst"], "hi", filters, chat=FakeChatModel({"greeting": "Halo, siap membantu."}))
+    assert greet_ans.intent == "clarification" and greet_ans.status == "completed"
+    assert "Pertanyaan masih ambigu" not in greet_ans.summary
+    assert "Halo, siap membantu." in greet_ans.summary
+
+    profit_ans = _ask(sid, users["analyst"], "produk paling untung", filters)
+    assert profit_ans.intent == "unsupported" and profit_ans.status == "abstained"
+
+    safe_ans = _ask(sid, users["analyst"], "kategori dengan stock paling aman sepanjang minggu ini", filters)
+    assert safe_ans.intent == "kpi_lookup" and safe_ans.status == "completed"
+    assert any(e.query_id == "tpl.inventory_health" for e in safe_ans.evidence.analytics)
+
+    broad_ans = _ask(sid, users["analyst"], "apa masalah utama operasional saat ini?", filters)
+    assert broad_ans.intent == "kpi_lookup" and broad_ans.status == "completed"
+    assert any(e.query_id == "tpl.kpi_summary" for e in broad_ans.evidence.analytics)
+
+
+def test_multi_turn_history_forwarded_to_synthesis(make_session, users, filters):
+    chat = FakeChatModel()
+    sid = make_session("analyst")
+    _ask(sid, users["analyst"], "Berapa OTIF dan fill rate periode ini?", filters, chat=chat)
+    _ask(sid, users["analyst"], "Bagaimana performa supplier periode ini?", filters, chat=chat)
+    syn_calls = [c for c in chat.calls if c["task"] == "synthesize"]
+    assert len(syn_calls) == 2
+    assert "Riwayat percakapan sebelumnya" in syn_calls[-1]["messages"][-1]["content"]
+
+
+def test_inconclusive_route_when_llm_down_marks_ai_unavailable(make_session, users, filters):
+    sid = make_session("analyst")
+    ans = _ask(sid, users["analyst"], "Bagaimana performanya?", filters, chat=FailingChatModel())
+    assert ans.status == "ai_unavailable"
+    assert "Pertanyaan masih ambigu" not in ans.summary

@@ -757,10 +757,12 @@ def _ping_chat_endpoint(
 ) -> tuple[bool, str, str]:
     if spec.protocol == "anthropic":
         path = "/messages"
-        payload = {"model": model, "messages": [{"role": "user", "content": "ping"}], "max_tokens": 1, "temperature": 0}
+        payload = {"model": model, "messages": [{"role": "user", "content": "ping"}], "max_tokens": 1,
+                   "temperature": 0, "stream": False}
     else:
         path = "/chat/completions"
-        payload = {"model": model, "messages": [{"role": "user", "content": "ping"}], "max_tokens": 1, "temperature": 0}
+        payload = {"model": model, "messages": [{"role": "user", "content": "ping"}], "max_tokens": 1,
+                   "temperature": 0, "stream": False}
 
     with _http_client(client_url, 10.0, transport) as client:
         resp = client.post(path, json=payload, headers={**headers, "content-type": "application/json"})

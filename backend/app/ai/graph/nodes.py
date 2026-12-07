@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from app.ai.graph.router import VALID_TEMPLATE_NAMES, route_rules
 from app.ai.graph.state import CopilotContext
 from app.ai.providers.base import ModelUnavailable
-from app.ai.tools.kpi_tools import TEMPLATES, fmt_period, scope_fact
+from app.ai.tools.kpi_tools import TEMPLATES, fmt_date, fmt_period, scope_fact
 from app.ai.tools.rag_tool import has_sufficient_evidence, query_terms, retrieve_detailed, wrap_untrusted_documents
 from app.ai.tools.sql_tool import run_sql
 from app.ai.evidence import AnalyticsEvidence, SqlFailure
@@ -120,23 +120,60 @@ def validate_node(ctx: CopilotContext) -> CopilotContext:
 
 # ================================================================ route
 
-def _llm_route(ctx: CopilotContext) -> dict[str, Any] | None:
+def _llm_route(ctx: CopilotContext) -> tuple[dict[str, Any] | None, bool]:
     names = "\n".join(f"- {t.name}: {t.description}" for t in TEMPLATES.values())
+    views = (
+        "View analytics read-only yang tersedia (hanya SELECT):\n"
+        "- analytics.v_shipment_performance(shipment_id, warehouse_id, warehouse_name, region, destination_region, "
+        "carrier_name, promised_delivery_date, actual_delivery_date, status, delay_reason_code, ordered_qty, "
+        "delivered_qty, categories, is_cancelled, is_due, is_otif, is_late, delay_days, has_scan_gap)\n"
+        "- analytics.v_po_line_performance(po_line_id, po_id, supplier_id, supplier_name, warehouse_id, region, "
+        "sku_id, category, ordered_qty, received_qty, outstanding_qty, promised_receipt_date, actual_receipt_date, "
+        "line_status, po_status, is_eligible, is_on_time, is_in_full)\n"
+        "- analytics.v_supplier_scorecard(supplier_id, supplier_name, region, po_count, eligible_lines, on_time_lines, "
+        "in_full_lines, otd_pct, in_full_pct, avg_delay_days, short_receipt_qty, score_band)\n"
+        "- analytics.v_inventory_risk_7d(warehouse_id, warehouse_name, region, sku_id, sku_name, category, "
+        "available_units, safety_stock_units, inventory_value_idr, confirmed_inbound_7d, forecast_7d, "
+        "stock_cover_days, projected_available_7d, shortfall_vs_safety, risk_status)\n"
+        "- analytics.v_po_open_risk(po_id, po_line_id, supplier_name, warehouse_id, region, sku_id, category, "
+        "ordered_qty, received_qty, outstanding_qty, promised_receipt_date, po_status, line_status, is_overdue)\n"
+        "- analytics.v_daily_kpi_trend(day, warehouse_id, region, due_count, otif_count, late_count, ordered_qty, "
+        "delivered_qty)"
+    )
     system = (
         "TASK: route\n"
-        "Anda adalah router niat untuk Copilot supply chain. Pilih intent dan alat deterministik.\n"
+        "Anda adalah router niat untuk Copilot supply chain. Pilih intent dan alat deterministik terbaik agar "
+        "pengguna langsung mendapat jawaban analitik yang relevan tanpa banyak bertanya balik.\n"
         "Intent yang valid: kpi_lookup, trend, sop_qa, hybrid_rca, report, unsupported, clarification.\n"
-        "Template KPI yang tersedia (pilih nama persis):\n" + names + "\n"
-        "Jika pertanyaan meminta data tetapi tidak ada template yang cocok, Anda boleh menulis SATU "
-        "pernyataan SELECT read-only atas view analytics (tanpa menulis/mengubah data).\n"
-        'Kembalikan HANYA JSON: {"intent": "...", "templates": ["..."], "sql": "<SELECT atau kosong>"}'
+        "Template KPI yang tersedia (pilih nama persis):\n" + names + "\n\n" + views + "\n\n"
+        f"Konteks filter aktif: {scope_fact(ctx.filters)}\n"
+        "Aturan pemilihan:\n"
+        "1. Jika pertanyaan bersifat umum (mis. masalah utama, kondisi operasional, apa yang perlu dicek) atau "
+        "merujuk lanjutan percakapan, proaktif pilih 1-3 template yang paling relevan alih-alih clarification.\n"
+        "2. Jika pertanyaan membutuhkan potongan data spesifik yang tidak ada di template, tulis SATU pernyataan "
+        "SELECT read-only atas view analytics.* (tanpa menulis/mengubah data).\n"
+        "3. Jika pertanyaan meminta data finansial yang tidak tersedia (keuntungan/profit/margin/omzet/kerugian/"
+        "penalti/lost sales), pilih intent 'unsupported'.\n"
+        "4. Hanya gunakan 'clarification' jika pesan benar-benar tidak dapat dianalisis, dan sertakan 'reply' "
+        "berbahasa Indonesia yang ramah dan natural (tanpa tanda pisah em dash) menyebut periode filter aktif.\n"
+        'Kembalikan HANYA JSON: {"intent": "...", "templates": ["..."], "sql": "<SELECT atau kosong>", "reply": "<opsional>"}'
     )
-    messages = [{"role": "system", "content": system}, {"role": "user", "content": ctx.question}]
+    messages: list[dict[str, str]] = [{"role": "system", "content": system}]
+    if ctx.history:
+        hist_lines = [
+            f"{'User' if h['role'] == 'user' else 'Copilot'}: {h['content'][:240]}"
+            for h in ctx.history[-4:]
+            if h.get("content")
+        ]
+        if hist_lines:
+            messages.append({"role": "user", "content": "Riwayat singkat sebelumnya:\n" + "\n".join(hist_lines)})
+    messages.append({"role": "user", "content": ctx.question})
     try:
         raw = ctx.chat.complete(messages, json_mode=True, timeout_s=ctx.config.llm_timeout_s)
-    except ModelUnavailable:
-        return None
-    return _extract_json(raw)
+    except ModelUnavailable as exc:
+        log.warning("llm route unavailable", extra={"provider": exc.provider, "model": exc.model, "reason": exc.reason})
+        return None, True
+    return _extract_json(raw), False
 
 
 def route_node(ctx: CopilotContext) -> CopilotContext:
@@ -151,15 +188,18 @@ def route_node(ctx: CopilotContext) -> CopilotContext:
         ctx.intent = decision.intent
         ctx.plan_templates = list(decision.templates)
         ctx.rag_query = decision.rag_query
+        ctx.is_greeting = decision.is_greeting
         ctx.record_step("route", "ok", started, f"Intent: {ctx.intent}")
         return ctx
 
     # Rules inconclusive: consult the LLM (if available).
-    llm = _llm_route(ctx)
+    llm, model_down = _llm_route(ctx)
+    ctx.route_model_unavailable = model_down
     if llm:
         templates = [t for t in (llm.get("templates") or []) if t in VALID_TEMPLATE_NAMES]
         intent = llm.get("intent") if llm.get("intent") in VALID_INTENTS else None
         sql = (llm.get("sql") or "").strip()
+        reply = llm.get("reply")
         if templates:
             ctx.intent = intent if intent in ("kpi_lookup", "trend", "hybrid_rca", "report") else "kpi_lookup"
             ctx.plan_templates = templates
@@ -177,12 +217,23 @@ def route_node(ctx: CopilotContext) -> CopilotContext:
             ctx.freeform_sql = sql
             ctx.record_step("route", "ok", started, "Intent (LLM): Text-to-SQL (akan divalidasi)")
             return ctx
+        if intent == "unsupported":
+            ctx.intent = "unsupported"
+            ctx.record_step("route", "ok", started, "Intent (LLM): unsupported")
+            return ctx
+        if intent == "sop_qa":
+            ctx.intent = "sop_qa"
+            ctx.rag_query = ctx.question
+            ctx.record_step("route", "ok", started, "Intent (LLM): sop_qa")
+            return ctx
+        if isinstance(reply, str) and reply.strip():
+            ctx.clarification_reply = reply.strip()
 
     # Still unclear -> clarification.
     ctx.intent = "clarification"
     ctx.clarification_question = (
-        "Metrik atau area apa yang ingin Anda lihat — OTIF/fill rate, risiko stockout, performa supplier, "
-        "keterlambatan shipment, atau PO overdue?"
+        "Anda bisa langsung menanyakan kondisi operasional saat ini, OTIF/fill rate, risiko stockout atau stok "
+        "paling aman, keterlambatan shipment, performa supplier, PO overdue, atau aturan SOP."
     )
     ctx.record_step("route", "ok", started, "Intent: clarification")
     return ctx
@@ -299,23 +350,77 @@ def _deterministic_summary(ctx: CopilotContext) -> str:
 
 def _unsupported_summary(ctx: CopilotContext) -> str:
     return (
-        f"Pertanyaan ini meminta nilai finansial (mis. kerugian, penalti, lost sales, atau cost-of-delay) "
-        f"yang tidak tersedia pada dataset demo. Dataset sintetis ini tidak memuat data penalti tervalidasi, "
-        f"kehilangan penjualan, churn pelanggan, atau biaya keterlambatan, sehingga nilai tersebut tidak dapat "
-        f"dihitung tanpa mengarang angka. Cakupan yang bisa dijawab: {scope_fact(ctx.filters)}"
+        f"Data keuntungan finansial, margin, penalti, lost sales, atau cost-of-delay belum tersedia pada dataset "
+        f"demo saat ini, sehingga angka tersebut tidak dapat dihitung tanpa asumsi fiktif. "
+        f"Untuk cakupan aktif ({scope_fact(ctx.filters).rstrip('.')}), saya dapat membantu analisis OTIF, fill rate, "
+        f"risiko stockout dan kesehatan stok SKU, keterlambatan shipment, performa supplier, serta PO overdue."
     )
 
 
 def _clarification_summary(ctx: CopilotContext) -> str:
-    q = ctx.clarification_question or "Metrik atau periode mana yang Anda maksud?"
-    return (f"Pertanyaan masih ambigu, jadi saya memakai asumsi filter aktif. {scope_fact(ctx.filters)} "
-            f"Agar jawabannya tepat: {q}")
+    period = fmt_period(ctx.filters)
+    if ctx.clarification_reply:
+        reply = ctx.clarification_reply.replace("—", "-").strip()
+        if fmt_date(ctx.filters.date_from) not in reply:
+            reply = f"{reply}\n\nFilter aktif saat ini: {scope_fact(ctx.filters)}"
+        return reply
+    q = ctx.clarification_question or (
+        "Sebutkan area yang ingin dianalisis, seperti OTIF/fill rate, risiko stockout, keterlambatan shipment, "
+        "performa supplier, PO overdue, atau prosedur SOP."
+    )
+    return (
+        f"Saya siap membantu menganalisis data operasional untuk {scope_fact(ctx.filters).rstrip('.')} "
+        f"(periode {period}). {q}"
+    )
+
+
+def _greeting_summary(ctx: CopilotContext) -> tuple[str, bool]:
+    name = (ctx.user.display_name if ctx.user else "") or "Tim Operasional"
+    system = (
+        "TASK: greeting\n"
+        "Anda adalah asisten AI Supply Chain Copilot untuk Nusantara Distribusi Pangan. "
+        "Balas sapaan atau pertanyaan kemampuan pengguna secara hangat, ringkas, dan natural dalam bahasa Indonesia "
+        "(maksimal 2 kalimat). Jangan gunakan tanda pisah em dash (—). Sebutkan secara singkat bahwa Anda siap "
+        "membantu analisis OTIF/fill rate, risiko stockout, keterlambatan shipment, performa supplier, PO overdue, "
+        "dan panduan SOP sesuai filter aktif. Jangan mengarang angka KPI apa pun."
+    )
+    user_msg = f"Nama pengguna: {name}\n{scope_fact(ctx.filters)}\nPesan pengguna: {ctx.question}"
+    try:
+        raw = ctx.chat.complete(
+            [{"role": "system", "content": system}, {"role": "user", "content": user_msg}],
+            json_mode=False,
+            timeout_s=min(ctx.config.llm_timeout_s, 25.0),
+        )
+        cleaned = (raw or "").strip().replace("—", "-")
+        if cleaned:
+            return cleaned, False
+    except ModelUnavailable as exc:
+        log.warning("greeting llm unavailable", extra={"provider": exc.provider, "model": exc.model, "reason": exc.reason})
+        fallback = (
+            f"Halo {name}, saya siap membantu analisis supply chain untuk periode {fmt_period(ctx.filters)}. "
+            f"Silakan tanyakan kondisi operasional, risiko stockout, keterlambatan shipment, performa supplier, "
+            f"PO overdue, atau aturan SOP."
+        )
+        return fallback, True
+    fallback = (
+        f"Halo {name}, saya siap membantu analisis supply chain untuk periode {fmt_period(ctx.filters)}. "
+        f"Topik apa yang ingin Anda cek hari ini?"
+    )
+    return fallback, False
 
 
 def _build_synthesis_messages(ctx: CopilotContext) -> list[dict[str, str]]:
     system = load_prompt("synthesize_v1.md")
     lines: list[str] = [f"Pertanyaan pengguna: {ctx.question}",
                         f"Mode jawaban: {ctx.response_mode}", scope_fact(ctx.filters), ""]
+    if ctx.history:
+        recent = [h for h in ctx.history[-4:] if h.get("content")]
+        if recent:
+            lines.append("Riwayat percakapan sebelumnya (untuk konteks kesinambungan chat):")
+            for h in recent:
+                speaker = "Pengguna" if h["role"] == "user" else "Copilot"
+                lines.append(f"- {speaker}: {h['content'][:280]}")
+            lines.append("")
     a_ids = [e.evidence_id for e in ctx.analytics]
     d_ids = [d.citation_id for d in ctx.documents[:ctx.config.prompt_docs]]
     if ctx.facts:
@@ -369,6 +474,27 @@ def synthesize_node(ctx: CopilotContext) -> CopilotContext:
         ctx.record_step("synthesize", "abstained", started, "Abstain: data tidak tersedia")
         return ctx
     if ctx.intent == "clarification":
+        if ctx.is_greeting:
+            greeting_text, model_down = _greeting_summary(ctx)
+            ctx.summary = greeting_text
+            if model_down:
+                ctx.status = "ai_unavailable"
+                ctx.note("Model AI tidak tersedia saat membalas sapaan; menggunakan balasan standar.")
+                ctx.record_step("synthesize", "ai_unavailable", started, "Model AI tidak tersedia")
+            else:
+                ctx.record_step("synthesize", "ok", started, "Membalas sapaan")
+            return ctx
+        if ctx.route_model_unavailable:
+            ctx.status = "ai_unavailable"
+            ctx.note("Model AI tidak dapat diakses saat menafsirkan pertanyaan ini.")
+            ctx.summary = (
+                f"Model AI sedang tidak dapat diakses untuk menafsirkan pertanyaan ini secara bebas "
+                f"({scope_fact(ctx.filters).rstrip('.')}). Pilih salah satu template pertanyaan atau sebutkan "
+                f"metrik seperti OTIF, fill rate, risiko stockout, keterlambatan shipment, performa supplier, "
+                f"atau PO overdue."
+            )
+            ctx.record_step("synthesize", "ai_unavailable", started, "Model AI tidak tersedia")
+            return ctx
         ctx.summary = _clarification_summary(ctx)
         ctx.record_step("synthesize", "ok", started, "Meminta klarifikasi")
         return ctx

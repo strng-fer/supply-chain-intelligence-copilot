@@ -248,6 +248,119 @@ def stockout_top(conn: Any, f: ResolvedFilters, *, evidence_id: str) -> Template
     return TemplateResult(evidence=evidence, facts=facts)
 
 
+# ---------------------------------------------------------------- inventory_health
+
+INVENTORY_HEALTH_TOP_N = 10
+
+
+def inventory_health(conn: Any, f: ResolvedFilters, *, evidence_id: str) -> TemplateResult:
+    """Category-level stock health and safest SKUs (status OK, 7-day projection at AS_OF)."""
+    sql = f"""
+        WITH pop AS (
+            SELECT r.*
+            FROM analytics.v_inventory_risk_7d r
+            {where(inventory_conditions(f))}
+        ),
+        cat_agg AS (
+            SELECT
+                'category' AS row_kind,
+                r.category,
+                NULL::text AS warehouse_id,
+                NULL::text AS warehouse_name,
+                NULL::text AS sku_id,
+                NULL::text AS sku_name,
+                count(*)::integer AS sku_locations,
+                count(*) FILTER (WHERE r.risk_status = 'OK')::integer AS healthy_count,
+                round(100.0 * count(*) FILTER (WHERE r.risk_status = 'OK') / nullif(count(*), 0), 2) AS healthy_pct,
+                count(*) FILTER (WHERE r.risk_status = 'AT_RISK')::integer AS at_risk_count,
+                count(*) FILTER (WHERE r.risk_status = 'CRITICAL')::integer AS critical_count,
+                NULL::bigint AS available_units,
+                NULL::bigint AS safety_stock_units,
+                NULL::bigint AS projected_available_7d,
+                NULL::bigint AS buffer_vs_safety,
+                round(avg(r.stock_cover_days), 2) AS stock_cover_days,
+                CASE
+                    WHEN count(*) FILTER (WHERE r.risk_status = 'CRITICAL') = 0
+                     AND count(*) FILTER (WHERE r.risk_status = 'AT_RISK') = 0 THEN 'OK'
+                    WHEN count(*) FILTER (WHERE r.risk_status = 'OK') >= count(*) FILTER (WHERE r.risk_status <> 'OK') THEN 'WATCH'
+                    ELSE 'AT_RISK'
+                END AS risk_status,
+                1 AS ord_grp
+            FROM pop r
+            GROUP BY r.category
+        ),
+        safest AS (
+            SELECT
+                'safest_sku' AS row_kind,
+                r.category,
+                r.warehouse_id,
+                r.warehouse_name,
+                r.sku_id,
+                r.sku_name,
+                1::integer AS sku_locations,
+                1::integer AS healthy_count,
+                100.0::numeric AS healthy_pct,
+                0::integer AS at_risk_count,
+                0::integer AS critical_count,
+                r.available_units::bigint,
+                r.safety_stock_units::bigint,
+                r.projected_available_7d::bigint,
+                r.shortfall_vs_safety::bigint AS buffer_vs_safety,
+                r.stock_cover_days,
+                r.risk_status,
+                2 AS ord_grp
+            FROM pop r
+            WHERE r.risk_status = 'OK'
+            ORDER BY r.stock_cover_days DESC NULLS LAST, r.shortfall_vs_safety DESC, r.warehouse_id, r.sku_id
+            LIMIT :_limit
+        )
+        SELECT row_kind, category, warehouse_id, warehouse_name, sku_id, sku_name,
+               sku_locations, healthy_count, healthy_pct, at_risk_count, critical_count,
+               available_units, safety_stock_units, projected_available_7d, buffer_vs_safety,
+               stock_cover_days, risk_status
+        FROM (
+            SELECT * FROM cat_agg
+            UNION ALL
+            SELECT * FROM safest
+        ) combined
+        ORDER BY ord_grp, healthy_pct DESC NULLS LAST, stock_cover_days DESC NULLS LAST,
+                 buffer_vs_safety DESC NULLS LAST, category, warehouse_id, sku_id
+    """
+    rows, evidence = _run(conn, f, evidence_id=evidence_id, name="inventory_health", sql=sql,
+                          title="Kesehatan stok per kategori dan SKU paling aman (7 hari)",
+                          extra_params={"_limit": INVENTORY_HEALTH_TOP_N})
+    cats = [r for r in rows if r.get("row_kind") == "category"]
+    safest = [r for r in rows if r.get("row_kind") == "safest_sku"]
+    as_of = fmt_date(f.as_of_date)
+    total_locs = sum(int(r.get("sku_locations") or 0) for r in cats)
+    total_ok = sum(int(r.get("healthy_count") or 0) for r in cats)
+    facts = [scope_fact(f), "Risiko inventory selalu dihitung pada as-of; rentang tanggal filter tidak berlaku."]
+    if total_locs == 0:
+        facts.append(f"Kesehatan stok N/A: tidak ada SKU-lokasi untuk filter ini per {as_of}.")
+        return TemplateResult(evidence=evidence, facts=facts)
+    facts.append(f"Total {fmt_int(total_ok)} dari {fmt_int(total_locs)} SKU-lokasi berstatus aman (OK, proyeksi 7 hari "
+                 f">= safety stock) per {as_of}.")
+    for c in cats[:3]:
+        cover = f"{float(c['stock_cover_days']):.1f}".replace(".", ",") if c.get("stock_cover_days") is not None else "N/A"
+        facts.append(
+            f"Kategori {c['category']}: {fmt_int(c['healthy_count'])} dari {fmt_int(c['sku_locations'])} SKU-lokasi "
+            f"aman ({fmt_pct(c['healthy_pct'])}), {fmt_int(c['at_risk_count'])} AT_RISK, "
+            f"{fmt_int(c['critical_count'])} CRITICAL, rata-rata stock cover {cover} hari."
+        )
+    if not safest:
+        facts.append(f"Tidak ada SKU-lokasi berstatus OK per {as_of}.")
+    else:
+        for r in safest[:3]:
+            cover = f"{float(r['stock_cover_days']):.1f}".replace(".", ",") if r.get("stock_cover_days") is not None else "N/A"
+            facts.append(
+                f"SKU aman: {r['warehouse_id']} / {r['sku_id']} ({r['sku_name']}, kategori {r['category']}): "
+                f"tersedia {fmt_int(r['available_units'])}, proyeksi 7 hari {fmt_int(r['projected_available_7d'])} vs "
+                f"safety stock {fmt_int(r['safety_stock_units'])} (surplus +{fmt_int(r['buffer_vs_safety'])} unit, "
+                f"cover {cover} hari, status {r['risk_status']})."
+            )
+    return TemplateResult(evidence=evidence, facts=facts)
+
+
 # ---------------------------------------------------------------- late_breakdown
 
 _LATE_DIMENSIONS = (("carrier", "carrier"), ("origin_warehouse", "warehouse asal"),
@@ -505,6 +618,8 @@ TEMPLATES: dict[str, KpiTemplate] = {
                     "supplier OTD/in-full, stockout risk, nilai inventory (sama dengan Overview).", kpi_summary),
         KpiTemplate("stockout_top", "10 SKU-lokasi dengan shortfall terbesar vs safety stock dalam proyeksi 7 hari "
                     "(AT_RISK/CRITICAL) beserta available, inbound terkonfirmasi, forecast.", stockout_top),
+        KpiTemplate("inventory_health", "Kesehatan stok per kategori (jumlah dan % SKU-lokasi aman/OK) serta "
+                    "daftar SKU-lokasi paling aman berdasarkan stock cover dan surplus safety stock.", inventory_health),
         KpiTemplate("late_breakdown", "Late rate per carrier, warehouse asal, region tujuan; jumlah kode alasan "
                     "keterlambatan dan scan gap di antara shipment terlambat (asosiasi, bukan kausalitas).",
                     late_breakdown),
@@ -517,5 +632,5 @@ TEMPLATES: dict[str, KpiTemplate] = {
 }
 
 __all__ = ["ASSOCIATION", "KpiTemplate", "TEMPLATES", "fmt_date", "fmt_idr", "fmt_int", "fmt_pct", "fmt_period",
-           "kpi_summary", "late_breakdown", "otif_trend", "po_overdue_partial", "stockout_top",
+           "inventory_health", "kpi_summary", "late_breakdown", "otif_trend", "po_overdue_partial", "stockout_top",
            "supplier_performance"]

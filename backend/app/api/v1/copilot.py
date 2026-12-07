@@ -13,17 +13,18 @@ import json
 import queue
 import threading
 import uuid
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy import text
 
-from app.ai.copilot_service import answer_question
+from app.ai.copilot_service import answer_question, summarize_session
 from app.ai.model_settings import is_cfg_ready, load_effective_ai_config
 from app.analytics.filters import resolve_filters
 from app.api.deps import AnalystUser, DbSession
-from app.core.errors import ApiError, INTERNAL_ERROR, error_body, not_found
+from app.audit import record_event
+from app.core.errors import ApiError, INTERNAL_ERROR, error_body, not_found, validation_error
 from app.core.logging import get_logger
 from app.core.security import Role
 from app.schemas.common import ERROR_RESPONSES
@@ -32,8 +33,12 @@ from app.schemas.copilot import (
     CopilotRequest,
     SessionCreateRequest,
     SessionCreateResponse,
+    SessionDeleteResponse,
     SessionDetailResponse,
+    SessionExecutiveSummary,
     SessionListResponse,
+    SessionSummary,
+    SessionUpdateRequest,
 )
 from app.schemas.llm_settings import ActiveModelResponse
 
@@ -48,16 +53,60 @@ def _iso(value: Any) -> str:
     return value.isoformat() if hasattr(value, "isoformat") else str(value)
 
 
-def _load_session(session: DbSession, session_id: uuid.UUID, user) -> dict:
+def _iso_opt(value: Any) -> str | None:
+    return None if value is None else _iso(value)
+
+
+def _load_session(session: DbSession, session_id: uuid.UUID, user, *, owner_only: bool = False) -> dict:
     row = session.execute(
-        text("SELECT id::text AS id, user_id, title, created_at FROM app.copilot_sessions WHERE id = :id"),
+        text(
+            "SELECT id::text AS id, user_id, title, created_at, updated_at, archived_at, "
+            "       summary_json, summary_updated_at "
+            "FROM app.copilot_sessions WHERE id = :id"
+        ),
         {"id": str(session_id)},
     ).mappings().first()
     if row is None:
         raise not_found("Session not found", {"session_id": str(session_id)})
-    if row["user_id"] != user.id and not user.has_role(Role.ADMIN):
+    if owner_only:
+        if row["user_id"] != user.id:
+            raise not_found("Session not found", {"session_id": str(session_id)})
+    elif row["user_id"] != user.id and not user.has_role(Role.ADMIN):
         raise not_found("Session not found", {"session_id": str(session_id)})
     return dict(row)
+
+
+def _session_summary_row(session: DbSession, session_id: str) -> dict[str, Any]:
+    r = session.execute(
+        text("""
+            SELECT s.id::text AS id, s.title, s.created_at, s.updated_at, s.archived_at,
+                   (s.summary_json IS NOT NULL) AS has_summary,
+                   count(m.id) FILTER (WHERE m.role = 'assistant') AS message_count,
+                   (
+                       SELECT left(m2.content, 120)
+                       FROM app.copilot_messages m2
+                       WHERE m2.session_id = s.id
+                       ORDER BY m2.created_at DESC, m2.id DESC
+                       LIMIT 1
+                   ) AS last_message_preview
+            FROM app.copilot_sessions s
+            LEFT JOIN app.copilot_messages m ON m.session_id = s.id
+            WHERE s.id = CAST(:id AS uuid)
+            GROUP BY s.id, s.title, s.created_at, s.updated_at, s.archived_at, s.summary_json
+        """),
+        {"id": session_id},
+    ).mappings().one()
+    return {
+        "session_id": r["id"],
+        "title": r["title"],
+        "created_at": _iso(r["created_at"]),
+        "updated_at": _iso(r["updated_at"]),
+        "archived_at": _iso_opt(r["archived_at"]),
+        "is_archived": r["archived_at"] is not None,
+        "message_count": int(r["message_count"] or 0),
+        "last_message_preview": r["last_message_preview"],
+        "has_summary": bool(r["has_summary"]),
+    }
 
 
 # ---------------------------------------------------------------- model status
@@ -72,36 +121,92 @@ def get_active_model(session: DbSession, _user: AnalystUser) -> dict:
 
 @router.post("/sessions", response_model=SessionCreateResponse, status_code=201, summary="Create a Copilot session")
 def create_session(body: SessionCreateRequest, session: DbSession, user: AnalystUser) -> dict:
+    clean_title = body.title.strip() if body.title is not None else None
     row = session.execute(
         text("INSERT INTO app.copilot_sessions (user_id, title) VALUES (:u, :t) "
              "RETURNING id::text AS id, created_at"),
-        {"u": user.id, "t": body.title},
+        {"u": user.id, "t": clean_title or None},
     ).mappings().one()
     return {"session_id": row["id"], "created_at": _iso(row["created_at"])}
 
 
 @router.get("/sessions", response_model=SessionListResponse, summary="List the caller's Copilot sessions")
-def list_sessions(session: DbSession, user: AnalystUser) -> dict:
-    rows = session.execute(
+def list_sessions(
+    session: DbSession,
+    user: AnalystUser,
+    archived: Annotated[Literal["active", "archived", "all"], Query()] = "active",
+    q: Annotated[str | None, Query(max_length=100)] = None,
+) -> dict:
+    counts = session.execute(
         text("""
-            SELECT s.id::text AS id, s.title, s.created_at,
-                   count(m.id) FILTER (WHERE m.role = 'assistant') AS message_count
-            FROM app.copilot_sessions s
-            LEFT JOIN app.copilot_messages m ON m.session_id = s.id
-            WHERE s.user_id = :u
-            GROUP BY s.id, s.title, s.created_at
-            ORDER BY s.created_at DESC
+            SELECT
+                count(*) FILTER (WHERE archived_at IS NULL)     AS active_count,
+                count(*) FILTER (WHERE archived_at IS NOT NULL) AS archived_count
+            FROM app.copilot_sessions
+            WHERE user_id = :u
         """),
         {"u": user.id},
+    ).mappings().one()
+
+    where_clauses = ["s.user_id = :u"]
+    params: dict[str, Any] = {"u": user.id}
+    if archived == "active":
+        where_clauses.append("s.archived_at IS NULL")
+    elif archived == "archived":
+        where_clauses.append("s.archived_at IS NOT NULL")
+
+    search = (q or "").strip()
+    if search:
+        params["q"] = f"%{search}%"
+        where_clauses.append(
+            "(coalesce(s.title, '') ILIKE :q OR EXISTS ("
+            "SELECT 1 FROM app.copilot_messages mq WHERE mq.session_id = s.id AND mq.content ILIKE :q"
+            "))"
+        )
+
+    rows = session.execute(
+        text(f"""
+            SELECT s.id::text AS id, s.title, s.created_at, s.updated_at, s.archived_at,
+                   (s.summary_json IS NOT NULL) AS has_summary,
+                   count(m.id) FILTER (WHERE m.role = 'assistant') AS message_count,
+                   (
+                       SELECT left(m2.content, 120)
+                       FROM app.copilot_messages m2
+                       WHERE m2.session_id = s.id
+                       ORDER BY m2.created_at DESC, m2.id DESC
+                       LIMIT 1
+                   ) AS last_message_preview
+            FROM app.copilot_sessions s
+            LEFT JOIN app.copilot_messages m ON m.session_id = s.id
+            WHERE {' AND '.join(where_clauses)}
+            GROUP BY s.id, s.title, s.created_at, s.updated_at, s.archived_at, s.summary_json
+            ORDER BY s.updated_at DESC, s.created_at DESC
+        """),
+        params,
     ).mappings().all()
-    items = [{"session_id": r["id"], "title": r["title"], "created_at": _iso(r["created_at"]),
-              "message_count": int(r["message_count"] or 0)} for r in rows]
-    return {"items": items, "total": len(items)}
+
+    items = [{
+        "session_id": r["id"],
+        "title": r["title"],
+        "created_at": _iso(r["created_at"]),
+        "updated_at": _iso(r["updated_at"]),
+        "archived_at": _iso_opt(r["archived_at"]),
+        "is_archived": r["archived_at"] is not None,
+        "message_count": int(r["message_count"] or 0),
+        "last_message_preview": r["last_message_preview"],
+        "has_summary": bool(r["has_summary"]),
+    } for r in rows]
+    return {
+        "items": items,
+        "total": len(items),
+        "active_count": int(counts["active_count"] or 0),
+        "archived_count": int(counts["archived_count"] or 0),
+    }
 
 
 @router.get("/sessions/{session_id}", response_model=SessionDetailResponse, summary="Session with its messages")
 def get_session(session_id: uuid.UUID, session: DbSession, user: AnalystUser) -> dict:
-    row = _load_session(session, session_id, user)
+    row = _load_session(session, session_id, user, owner_only=False)
     messages = session.execute(
         text("SELECT id::text AS id, role, content, answer, created_at FROM app.copilot_messages "
              "WHERE session_id = :s ORDER BY created_at, id"),
@@ -112,8 +217,82 @@ def get_session(session_id: uuid.UUID, session: DbSession, user: AnalystUser) ->
          "answer": m["answer"] if m["role"] == "assistant" else None}
         for m in messages
     ]
-    return {"session_id": row["id"], "title": row["title"], "created_at": _iso(row["created_at"]),
-            "messages": out_messages}
+    return {
+        "session_id": row["id"],
+        "title": row["title"],
+        "created_at": _iso(row["created_at"]),
+        "updated_at": _iso(row["updated_at"]),
+        "archived_at": _iso_opt(row["archived_at"]),
+        "is_archived": row["archived_at"] is not None,
+        "session_summary": row["summary_json"],
+        "summary_updated_at": _iso_opt(row["summary_updated_at"]),
+        "messages": out_messages,
+    }
+
+
+@router.put("/sessions/{session_id}", response_model=SessionSummary, summary="Rename, archive, or restore a Copilot session")
+def update_session(session_id: uuid.UUID, body: SessionUpdateRequest, session: DbSession, user: AnalystUser) -> dict:
+    row = _load_session(session, session_id, user, owner_only=True)
+    sets: list[str] = []
+    params: dict[str, Any] = {"id": row["id"], "u": user.id}
+    action = "update"
+
+    if body.title is not None:
+        clean_title = body.title.strip()
+        if not clean_title:
+            raise validation_error("Judul sesi tidak boleh kosong.", {"field": "title"})
+        sets.append("title = :title")
+        params["title"] = clean_title[:200]
+    if body.archived is not None:
+        if body.archived:
+            sets.append("archived_at = coalesce(archived_at, clock_timestamp())")
+            action = "archive"
+        else:
+            sets.append("archived_at = NULL")
+            action = "restore"
+
+    if sets:
+        sets.append("updated_at = clock_timestamp()")
+        session.execute(
+            text(f"UPDATE app.copilot_sessions SET {', '.join(sets)} WHERE id = CAST(:id AS uuid) AND user_id = :u"),
+            params,
+        )
+        record_event(
+            session,
+            event_type="ai.copilot_session",
+            user=user,
+            resource=f"copilot:{row['id']}",
+            action=action,
+            status="success",
+            details={"archived": body.archived, "title_updated": body.title is not None},
+        )
+    return _session_summary_row(session, row["id"])
+
+
+@router.delete("/sessions/{session_id}", response_model=SessionDeleteResponse, summary="Delete an owned Copilot session")
+def delete_session(session_id: uuid.UUID, session: DbSession, user: AnalystUser) -> dict:
+    row = _load_session(session, session_id, user, owner_only=True)
+    session.execute(
+        text("DELETE FROM app.copilot_sessions WHERE id = CAST(:id AS uuid) AND user_id = :u"),
+        {"id": row["id"], "u": user.id},
+    )
+    record_event(
+        session,
+        event_type="ai.copilot_session",
+        user=user,
+        resource=f"copilot:{row['id']}",
+        action="delete",
+        status="success",
+        details={},
+    )
+    return {"deleted": True, "session_id": row["id"]}
+
+
+@router.post("/sessions/{session_id}/summary", response_model=SessionExecutiveSummary,
+             summary="Create or refresh an executive summary across the entire Copilot session")
+def create_session_summary(session_id: uuid.UUID, session: DbSession, user: AnalystUser) -> SessionExecutiveSummary:
+    row = _load_session(session, session_id, user, owner_only=True)
+    return summarize_session(session_id=row["id"], user=user)
 
 
 # ---------------------------------------------------------------- messages
@@ -133,7 +312,7 @@ def post_message(
     user: AnalystUser,
     stream: Annotated[bool, Query(description="Stream progress + result as text/event-stream")] = False,
 ):
-    row = _load_session(session, session_id, user)
+    row = _load_session(session, session_id, user, owner_only=True)
     filters = _resolve(session, body)  # raises 422 on invalid filters (before any streaming starts)
     sid = row["id"]
 

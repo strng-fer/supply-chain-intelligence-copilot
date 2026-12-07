@@ -5,9 +5,14 @@ The API key is sent only in the x-api-key header and is never logged, returned b
 """
 from __future__ import annotations
 
+import json
+
 import httpx
 
 from app.ai.providers.base import ChatMessage, ModelUnavailable, normalize_v1_base_url, with_retries
+from app.core.logging import get_logger
+
+log = get_logger("ai.providers.anthropic")
 
 ANTHROPIC_VERSION = "2023-06-01"
 _JSON_SYSTEM_HINT = "Kembalikan HANYA objek JSON valid tanpa markdown atau teks tambahan."
@@ -18,6 +23,38 @@ class _RetryableHTTP(Exception):
 
 
 _RETRY_ON = (httpx.ConnectError, httpx.RemoteProtocolError, httpx.ConnectTimeout, _RetryableHTTP)
+
+
+def _extract_anthropic_sse(raw_text: str, provider: str, model: str) -> str:
+    parts: list[str] = []
+    for line in raw_text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("data:"):
+            continue
+        data_str = stripped[5:].strip()
+        if not data_str or data_str == "[DONE]":
+            continue
+        try:
+            chunk = json.loads(data_str)
+        except ValueError:
+            continue
+        if not isinstance(chunk, dict):
+            continue
+        delta = chunk.get("delta") if isinstance(chunk.get("delta"), dict) else {}
+        if delta.get("type") == "text_delta" and isinstance(delta.get("text"), str):
+            parts.append(delta["text"])
+        elif isinstance(delta.get("text"), str):
+            parts.append(delta["text"])
+        elif isinstance(chunk.get("content"), list):
+            for block in chunk["content"]:
+                if isinstance(block, dict) and block.get("type") == "text" and isinstance(block.get("text"), str):
+                    parts.append(block["text"])
+    joined = "".join(parts)
+    if not joined:
+        log.warning("empty anthropic SSE response", extra={"provider": provider, "model": model, "reason": "bad_response"})
+        raise ModelUnavailable("anthropic response has no text content", provider=provider, model=model,
+                               reason="bad_response")
+    return joined
 
 
 class AnthropicChatModel:
@@ -90,6 +127,7 @@ class AnthropicChatModel:
             "max_tokens": self.max_tokens,
             "temperature": self.temperature,
             "messages": non_system,
+            "stream": False,
         }
         if system_parts:
             payload["system"] = "\n\n".join(system_parts)
@@ -99,18 +137,28 @@ class AnthropicChatModel:
                 with self._client(httpx.Timeout(timeout, connect=5.0)) as c:
                     resp = c.post("/messages", json=payload, headers=self._headers())
             except httpx.ReadTimeout as exc:
+                log.warning("anthropic timed out", extra={"provider": self.provider, "model": self.model,
+                                                          "reason": "timeout"})
                 raise ModelUnavailable("anthropic timed out", provider=self.provider, model=self.model,
                                        reason="timeout") from exc
             except httpx.HTTPError as exc:
                 if isinstance(exc, _RETRY_ON):
                     raise
+                log.warning("anthropic request failed", extra={"provider": self.provider, "model": self.model,
+                                                               "reason": "unavailable", "error": type(exc).__name__})
                 raise ModelUnavailable(f"anthropic request failed: {type(exc).__name__}",
                                        provider=self.provider, model=self.model) from exc
             if resp.status_code >= 500 or resp.status_code == 429:
                 raise _RetryableHTTP(f"HTTP {resp.status_code}")
             if resp.status_code >= 400:
+                log.warning("anthropic HTTP error", extra={"provider": self.provider, "model": self.model,
+                                                           "status_code": resp.status_code, "reason": "unavailable"})
                 raise ModelUnavailable(f"anthropic returned HTTP {resp.status_code}",
                                        provider=self.provider, model=self.model)
+            ctype = (resp.headers.get("content-type") or "").lower()
+            raw_text = resp.text or ""
+            if "text/event-stream" in ctype or raw_text.lstrip().startswith("data:"):
+                return _extract_anthropic_sse(raw_text, self.provider, self.model)
             try:
                 blocks = resp.json()["content"]
                 if not isinstance(blocks, list):
@@ -121,9 +169,13 @@ class AnthropicChatModel:
                     if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str)
                 ]
             except (ValueError, KeyError, TypeError) as exc:
+                log.warning("anthropic malformed JSON", extra={"provider": self.provider, "model": self.model,
+                                                               "reason": "bad_response"})
                 raise ModelUnavailable("anthropic response malformed", provider=self.provider,
                                        model=self.model, reason="bad_response") from exc
             if not parts:
+                log.warning("anthropic empty text", extra={"provider": self.provider, "model": self.model,
+                                                           "reason": "bad_response"})
                 raise ModelUnavailable("anthropic response has no text content", provider=self.provider,
                                        model=self.model, reason="bad_response")
             return "".join(parts)

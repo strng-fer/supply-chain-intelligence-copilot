@@ -54,13 +54,13 @@ def build_chat_model(cfg: AIConfig) -> ChatModel:
         return OpenAICompatChatModel(cfg.llm_base_url, cfg.llm_model, cfg.llm_api_key,
                                      provider_name=cfg.llm_provider,
                                      temperature=cfg.llm_temperature, timeout_s=cfg.llm_timeout_s,
-                                     max_tokens=cfg.llm_num_predict, max_retries=cfg.llm_max_retries)
+                                     max_tokens=max(cfg.llm_num_predict, 1800), max_retries=cfg.llm_max_retries)
     if cfg.llm_provider == "anthropic":
         if not cfg.llm_api_key:
             return DisabledChatModel(cfg.llm_provider, cfg.llm_model, "anthropic requires LLM_API_KEY")
         return AnthropicChatModel(cfg.llm_base_url, cfg.llm_model, cfg.llm_api_key,
                                   temperature=cfg.llm_temperature, timeout_s=cfg.llm_timeout_s,
-                                  max_tokens=cfg.llm_num_predict, max_retries=cfg.llm_max_retries)
+                                  max_tokens=max(cfg.llm_num_predict, 1800), max_retries=cfg.llm_max_retries)
     return DisabledChatModel(cfg.llm_provider, cfg.llm_model, f"unsupported LLM_PROVIDER {cfg.llm_provider!r}")
 
 

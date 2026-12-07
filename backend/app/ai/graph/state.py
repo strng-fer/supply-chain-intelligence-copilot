@@ -41,6 +41,7 @@ class CopilotContext:
     config: AIConfig
     db: Any  # SQLAlchemy Session/Connection (scic_app) for templates + RAG
     progress_callback: ProgressCallback | None = None
+    history: list[dict[str, str]] = field(default_factory=list)
 
     # --- plan (set by route) ---
     intent: str = "clarification"
@@ -48,6 +49,9 @@ class CopilotContext:
     rag_query: str | None = None
     freeform_sql: str | None = None
     clarification_question: str | None = None
+    clarification_reply: str | None = None
+    is_greeting: bool = False
+    route_model_unavailable: bool = False
 
     # --- evidence + synthesis ---
     analytics: list[AnalyticsEvidence] = field(default_factory=list)

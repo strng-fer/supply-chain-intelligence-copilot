@@ -117,3 +117,75 @@ def test_sse_stream_emits_progress_then_single_result(ai_client, ai_auth):
     result = next(d for e, d in events if e == "result")
     answer = json.loads(result)
     assert answer["message_id"] and answer["intent"] == "kpi_lookup" and answer["status"] == "completed"
+
+
+# ---------------------------------------------------------------- session archive + summary
+
+def test_session_archive_rename_search_delete_and_owner_isolation(ai_client, ai_auth):
+    sid = _create_session(ai_client, ai_auth, "analyst")
+    with use_providers(chat=FakeChatModel(), embedding=None):
+        r = ai_client.post(f"/api/v1/copilot/sessions/{sid}/messages", json={"question": KPI_Q},
+                           headers=ai_auth("analyst"))
+        assert r.status_code == 200
+
+    # Other account cannot rename, archive, delete, or summarize analyst's session.
+    assert ai_client.put(f"/api/v1/copilot/sessions/{sid}", json={"title": "hijack"},
+                         headers=ai_auth("manager")).status_code == 404
+    assert ai_client.delete(f"/api/v1/copilot/sessions/{sid}", headers=ai_auth("admin")).status_code == 404
+    assert ai_client.post(f"/api/v1/copilot/sessions/{sid}/summary", headers=ai_auth("admin")).status_code == 404
+
+    # Rename & archive as owner
+    upd = ai_client.put(f"/api/v1/copilot/sessions/{sid}",
+                        json={"title": "Analisis OTIF Mingguan", "archived": True},
+                        headers=ai_auth("analyst"))
+    assert upd.status_code == 200, upd.text
+    assert upd.json()["title"] == "Analisis OTIF Mingguan" and upd.json()["is_archived"] is True
+
+    active = ai_client.get("/api/v1/copilot/sessions", params={"archived": "active"}, headers=ai_auth("analyst")).json()
+    assert all(item["session_id"] != sid for item in active["items"])
+    archived = ai_client.get("/api/v1/copilot/sessions", params={"archived": "archived", "q": "OTIF"},
+                             headers=ai_auth("analyst")).json()
+    assert any(item["session_id"] == sid for item in archived["items"])
+
+    # Restore and delete
+    restored = ai_client.put(f"/api/v1/copilot/sessions/{sid}", json={"archived": False},
+                             headers=ai_auth("analyst"))
+    assert restored.status_code == 200 and restored.json()["is_archived"] is False
+    deleted = ai_client.delete(f"/api/v1/copilot/sessions/{sid}", headers=ai_auth("analyst"))
+    assert deleted.status_code == 200 and deleted.json()["deleted"] is True
+    assert ai_client.get(f"/api/v1/copilot/sessions/{sid}", headers=ai_auth("analyst")).status_code == 404
+
+
+def test_session_create_summary_persists_and_handles_empty_or_down_llm(ai_client, ai_auth):
+    from app.ai.providers.fake import FailingChatModel
+
+    empty_sid = _create_session(ai_client, ai_auth, "analyst")
+    empty_res = ai_client.post(f"/api/v1/copilot/sessions/{empty_sid}/summary", headers=ai_auth("analyst"))
+    assert empty_res.status_code == 422
+
+    with use_providers(chat=FakeChatModel(), embedding=None):
+        r = ai_client.post(f"/api/v1/copilot/sessions/{empty_sid}/messages", json={"question": KPI_Q},
+                           headers=ai_auth("analyst"))
+        assert r.status_code == 200
+
+    summary_json = json.dumps({
+        "title": "Ringkasan OTIF & Fill Rate",
+        "executive_summary": "Ringkasan menyeluruh sesi analisis operasional.",
+        "key_findings": ["OTIF dan fill rate telah dievaluasi pada periode aktif."],
+        "risks_and_issues": ["Perlu pemantauan shipment terlambat."],
+        "action_items": [{"text": "Review shipment keterlambatan tertinggi.", "priority": "high"}],
+        "open_questions": [],
+    })
+    with use_providers(chat=FakeChatModel({"session_summary": summary_json}), embedding=None):
+        res = ai_client.post(f"/api/v1/copilot/sessions/{empty_sid}/summary", headers=ai_auth("analyst"))
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["status"] == "completed" and body["turn_count"] == 1
+    assert body["title"] == "Ringkasan OTIF & Fill Rate"
+
+    detail = ai_client.get(f"/api/v1/copilot/sessions/{empty_sid}", headers=ai_auth("analyst")).json()
+    assert detail["session_summary"]["title"] == "Ringkasan OTIF & Fill Rate"
+
+    with use_providers(chat=FailingChatModel(), embedding=None):
+        fb = ai_client.post(f"/api/v1/copilot/sessions/{empty_sid}/summary", headers=ai_auth("analyst"))
+    assert fb.status_code == 200 and fb.json()["status"] == "ai_unavailable" and fb.json()["key_findings"]
