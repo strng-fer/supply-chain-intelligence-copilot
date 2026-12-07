@@ -9,7 +9,7 @@
 
 ## Data
 
-- The bundled dataset is harsh. In the 30 days to 06 Dec 2026, OTIF is about 22% and most suppliers score POOR, because the generator makes 134 of 215 delivered shipments late. The formulas match `docs/CONTRACTS.md`. The data was kept unchanged as agreed (DEC-012). A tuned generator would be a change request.
+- The bundled dataset is synthetic and tuned for realistic healthy FMCG operations with localized exceptions (superseding DEC-012 per DEC-031): in the 30 days to 06 Dec 2026, OTIF is ~86.6%, fill rate is ~96.7%, supplier scorecard splits into 5 GOOD / 3 WATCH / 2 POOR, and 13 of 140 SKU-locations show 7-day stockout risk (3 CRITICAL, 10 AT_RISK). All records remain fictional synthetic demo data, not actual company performance or an industry benchmark.
 - The dataset has no cancelled shipments. Cancellation rules are proven with test fixtures only.
 - Inventory risk, stock cover and inventory value are point-in-time at the dataset `as_of_date`. The date filter does not change them, and reports show `previous = N/A` for them.
 - Forecasts are synthetic (`SYNTHETIC_BASELINE`), not a validated model.

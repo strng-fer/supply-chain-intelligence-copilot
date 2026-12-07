@@ -18,14 +18,14 @@
     "suppliers": 10,
     "customers": 36,
     "inventory_snapshots": 4200,
-    "purchase_orders": 126,
-    "purchase_order_lines": 245,
+    "purchase_orders": 168,
+    "purchase_order_lines": 347,
     "sales_orders": 300,
-    "sales_order_lines": 593,
+    "sales_order_lines": 601,
     "shipments": 300,
-    "shipment_lines": 593,
-    "shipment_events": 1575,
+    "shipment_lines": 601,
+    "shipment_events": 1664,
     "demand_forecasts": 1960
   },
-  "risk_pairs_seeded": 8
+  "risk_pairs_seeded": 13
 }
