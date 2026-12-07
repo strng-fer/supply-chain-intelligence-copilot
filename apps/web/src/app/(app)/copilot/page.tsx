@@ -1,6 +1,7 @@
 "use client";
 
-import { Loader2, Send } from "lucide-react";
+import { Loader2, Send, Settings } from "lucide-react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { AnswerView } from "@/components/copilot/AnswerView";
@@ -9,6 +10,7 @@ import { apiFetch, ApiError, type Schemas } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { askCopilot, type CopilotAnswer, type ProgressEvent } from "@/lib/copilotStream";
 import { useFilters } from "@/lib/filters";
+import { useApi } from "@/lib/useApi";
 
 const SUGGESTIONS: Record<string, string[]> = {
   Inventory: ["SKU mana yang paling berisiko stockout dalam 7 hari ke depan?", "Bagaimana aturan menghitung stock cover dan kapan SKU harus dieskalasi?"],
@@ -26,8 +28,9 @@ interface Turn {
 
 export default function CopilotPage() {
   const { hasRole } = useAuth();
-  const { filters, error: filterError } = useFilters();
+  const { filters, withFilters, error: filterError } = useFilters();
   const params = useSearchParams();
+  const activeModel = useApi<Schemas["ActiveModelResponse"]>(hasRole("ANALYST") ? "/copilot/model" : null);
   const [question, setQuestion] = useState(params.get("q") ?? "");
   const [mode, setMode] = useState<"concise" | "detailed">("concise");
   const [devMode, setDevMode] = useState(false);
@@ -65,7 +68,33 @@ export default function CopilotPage() {
 
   return (
     <>
-      <PageHeader title="AI Copilot" description="Pertanyaan dijawab dengan data dari view analytics (read-only) dan SOP demo. Filter global aktif ikut dipakai. Angka KPI dihitung oleh sistem, bukan oleh model." />
+      <PageHeader
+        title="AI Copilot"
+        description="Pertanyaan dijawab dengan data dari view analytics (read-only) dan SOP demo. Filter global aktif ikut dipakai. Angka KPI dihitung oleh sistem, bukan oleh model."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {activeModel.data && (
+              <span className="rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs text-muted">
+                Model aktif:{" "}
+                <span className="font-medium text-ink">
+                  {activeModel.data.configured
+                    ? `${activeModel.data.provider} · ${activeModel.data.model}`
+                    : "Belum dikonfigurasi"}
+                </span>
+              </span>
+            )}
+            {hasRole("MANAGER") && (
+              <Link
+                href={withFilters("/admin?tab=model")}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[#768094] bg-surface px-3 py-2 text-xs font-medium text-ink hover:bg-bg"
+              >
+                <Settings aria-hidden className="h-3.5 w-3.5" />
+                Ganti model
+              </Link>
+            )}
+          </div>
+        }
+      />
       <Card>
         <form onSubmit={(e) => { e.preventDefault(); void ask(question); }} className="flex flex-col gap-2">
           <label htmlFor="q" className="text-sm font-medium">Pertanyaan</label>
@@ -94,7 +123,18 @@ export default function CopilotPage() {
       </Card>
 
       <div className="mt-4 space-y-4" aria-live="polite">
-        {turns.length === 0 && <Card><EmptyState title="Belum ada pertanyaan." description="Model lokal berjalan di CPU, jadi analisis bisa memerlukan 20–90 detik." /></Card>}
+        {turns.length === 0 && (
+          <Card>
+            <EmptyState
+              title="Belum ada pertanyaan."
+              description={
+                activeModel.data && activeModel.data.provider !== "ollama"
+                  ? `Menggunakan provider ${activeModel.data.provider} (${activeModel.data.model}). Pilih salah satu contoh atau ketik pertanyaan Anda.`
+                  : "Model lokal berjalan di CPU, jadi analisis bisa memerlukan 20 sampai 90 detik."
+              }
+            />
+          </Card>
+        )}
         {turns.map((t, i) => (
           <Card key={i} title={t.question}>
             {!t.answer && !t.error && (

@@ -1,7 +1,9 @@
 "use client";
 
 import { Loader2, RefreshCw } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { ModelSettingsPanel } from "@/components/admin/ModelSettingsPanel";
 import { StatusBadge } from "@/components/ui/badges";
 import { Card, EmptyState, ErrorState, LoadingSkeleton, PageHeader } from "@/components/ui/basics";
 import { inputCls } from "@/components/ui/controls";
@@ -130,19 +132,52 @@ function SystemAndUsers() {
 
 export default function AdminPage() {
   const { hasRole } = useAuth();
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const isAdmin = hasRole("ADMIN");
-  const tabs = isAdmin ? [["system", "Sistem & user"], ["knowledge", "Knowledge sources"], ["audit", "Audit log"]] : [["audit", "Audit log"]];
-  const [tab, setTab] = useState(tabs[0][0]);
+  const tabs: [string, string][] = isAdmin
+    ? [["system", "Sistem & user"], ["model", "Pengaturan Model AI"], ["knowledge", "Knowledge sources"], ["audit", "Audit log"]]
+    : [["audit", "Audit log"], ["model", "Pengaturan Model AI"]];
+  const reqTab = params.get("tab");
+  const tab = reqTab && tabs.some(([k]) => k === reqTab) ? reqTab : tabs[0][0];
+
+  function selectTab(nextTab: string) {
+    const next = new URLSearchParams(params.toString());
+    next.set("tab", nextTab);
+    router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+  }
+
   if (!hasRole("MANAGER")) return <Card><EmptyState title="Halaman ini membutuhkan role Manager atau Admin." /></Card>;
   return (
     <>
-      <PageHeader title={isAdmin ? "Admin" : "Audit"} description="Konfigurasi demo, sumber SOP, dan jejak audit. Audit bersifat append-only." />
-      <div role="tablist" aria-label="Bagian admin" className="mb-4 flex gap-1 border-b border-line">
+      <PageHeader
+        title={isAdmin ? "Admin & Pengaturan Model" : "Audit & Pengaturan Model"}
+        description={
+          isAdmin
+            ? "Pengaturan model LLM Copilot, konfigurasi sistem, sumber SOP, dan jejak audit append-only."
+            : "Jejak audit append-only dan pengaturan provider serta model LLM untuk AI Copilot."
+        }
+      />
+      <div role="tablist" aria-label="Bagian admin" className="mb-4 flex gap-1 overflow-x-auto border-b border-line">
         {tabs.map(([k, l]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === k ? "border-accent font-medium text-accent" : "border-transparent text-muted hover:text-ink"}`}>{l}</button>
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={tab === k}
+            onClick={() => selectTab(k)}
+            className={`-mb-px min-h-[44px] whitespace-nowrap border-b-2 px-3 py-2 text-sm ${
+              tab === k ? "border-accent font-medium text-accent" : "border-transparent text-muted hover:text-ink"
+            }`}
+          >
+            {l}
+          </button>
         ))}
       </div>
-      <div role="tabpanel">{tab === "system" ? <SystemAndUsers /> : tab === "knowledge" ? <Knowledge /> : <AuditLog />}</div>
+      <div role="tabpanel">
+        {tab === "system" ? <SystemAndUsers /> : tab === "model" ? <ModelSettingsPanel /> : tab === "knowledge" ? <Knowledge /> : <AuditLog />}
+      </div>
     </>
   );
 }

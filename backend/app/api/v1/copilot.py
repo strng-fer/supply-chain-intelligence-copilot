@@ -20,6 +20,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import text
 
 from app.ai.copilot_service import answer_question
+from app.ai.model_settings import is_cfg_ready, load_effective_ai_config
 from app.analytics.filters import resolve_filters
 from app.api.deps import AnalystUser, DbSession
 from app.core.errors import ApiError, INTERNAL_ERROR, error_body, not_found
@@ -34,6 +35,7 @@ from app.schemas.copilot import (
     SessionDetailResponse,
     SessionListResponse,
 )
+from app.schemas.llm_settings import ActiveModelResponse
 
 log = get_logger("api.copilot")
 
@@ -56,6 +58,14 @@ def _load_session(session: DbSession, session_id: uuid.UUID, user) -> dict:
     if row["user_id"] != user.id and not user.has_role(Role.ADMIN):
         raise not_found("Session not found", {"session_id": str(session_id)})
     return dict(row)
+
+
+# ---------------------------------------------------------------- model status
+
+@router.get("/model", response_model=ActiveModelResponse, summary="Active LLM model summary (ANALYST+)")
+def get_active_model(session: DbSession, _user: AnalystUser) -> dict:
+    cfg = load_effective_ai_config(session)
+    return {"provider": cfg.llm_provider, "model": cfg.llm_model, "configured": is_cfg_ready(cfg)}
 
 
 # ---------------------------------------------------------------- sessions

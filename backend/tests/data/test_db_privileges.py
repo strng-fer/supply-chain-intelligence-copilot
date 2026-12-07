@@ -32,7 +32,8 @@ def test_reader_can_select_allowlisted_views(reader, view):
     reader.execute(f"SELECT * FROM analytics.{view} LIMIT 1").fetchall()
 
 
-@pytest.mark.parametrize("table", ["ops.shipments", "ops.dataset_metadata", "app.users", "audit.events",
+@pytest.mark.parametrize("table", ["ops.shipments", "ops.dataset_metadata", "app.users", "app.llm_settings",
+                                   "app.llm_provider_credentials", "audit.events",
                                    "knowledge.chunks", "public.schema_migrations"])
 def test_reader_cannot_select_base_tables(reader, table):
     with pytest.raises(errors.InsufficientPrivilege):

@@ -14,6 +14,7 @@ import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 
+from app.ai.providers.anthropic import AnthropicChatModel
 from app.ai.providers.base import EMBEDDING_DIM, ChatMessage, ChatModel, EmbeddingModel, ModelUnavailable
 from app.ai.providers.ollama import OllamaChatModel, OllamaEmbeddingModel
 from app.ai.providers.openai_compat import OpenAICompatChatModel
@@ -47,12 +48,19 @@ def build_chat_model(cfg: AIConfig) -> ChatModel:
                                timeout_s=cfg.llm_timeout_s, num_ctx=cfg.llm_num_ctx,
                                num_predict=cfg.llm_num_predict, max_retries=cfg.llm_max_retries,
                                keep_alive=cfg.llm_keep_alive)
-    if cfg.llm_provider == "openai_compat":
+    if cfg.llm_provider in ("openai", "deepseek", "openai_compat"):
         if not cfg.llm_api_key:
-            return DisabledChatModel(cfg.llm_provider, cfg.llm_model, "openai_compat requires LLM_API_KEY")
+            return DisabledChatModel(cfg.llm_provider, cfg.llm_model, f"{cfg.llm_provider} requires LLM_API_KEY")
         return OpenAICompatChatModel(cfg.llm_base_url, cfg.llm_model, cfg.llm_api_key,
+                                     provider_name=cfg.llm_provider,
                                      temperature=cfg.llm_temperature, timeout_s=cfg.llm_timeout_s,
                                      max_tokens=cfg.llm_num_predict, max_retries=cfg.llm_max_retries)
+    if cfg.llm_provider == "anthropic":
+        if not cfg.llm_api_key:
+            return DisabledChatModel(cfg.llm_provider, cfg.llm_model, "anthropic requires LLM_API_KEY")
+        return AnthropicChatModel(cfg.llm_base_url, cfg.llm_model, cfg.llm_api_key,
+                                  temperature=cfg.llm_temperature, timeout_s=cfg.llm_timeout_s,
+                                  max_tokens=cfg.llm_num_predict, max_retries=cfg.llm_max_retries)
     return DisabledChatModel(cfg.llm_provider, cfg.llm_model, f"unsupported LLM_PROVIDER {cfg.llm_provider!r}")
 
 
@@ -65,20 +73,20 @@ def build_embedding_model(cfg: AIConfig) -> EmbeddingModel | None:
     return None
 
 
-def get_chat_model() -> ChatModel:
+def get_chat_model(cfg: AIConfig | None = None) -> ChatModel:
     with _lock:
         chat = _override.get("chat", _UNSET)
     if chat is not _UNSET:
         return chat  # type: ignore[return-value]
-    return build_chat_model(ai_config())
+    return build_chat_model(cfg or ai_config())
 
 
-def get_embedding_model() -> EmbeddingModel | None:
+def get_embedding_model(cfg: AIConfig | None = None) -> EmbeddingModel | None:
     with _lock:
         emb = _override.get("embedding", _UNSET)
     if emb is not _UNSET:
         return emb  # type: ignore[return-value]
-    return build_embedding_model(ai_config())
+    return build_embedding_model(cfg or ai_config())
 
 
 @contextmanager
@@ -98,6 +106,7 @@ def use_providers(*, chat: object = _UNSET, embedding: object = _UNSET) -> Itera
 
 
 __all__ = [
-    "EMBEDDING_DIM", "ChatMessage", "ChatModel", "EmbeddingModel", "ModelUnavailable", "DisabledChatModel",
-    "build_chat_model", "build_embedding_model", "get_chat_model", "get_embedding_model", "use_providers",
+    "EMBEDDING_DIM", "AnthropicChatModel", "ChatMessage", "ChatModel", "EmbeddingModel",
+    "ModelUnavailable", "DisabledChatModel", "build_chat_model", "build_embedding_model",
+    "get_chat_model", "get_embedding_model", "use_providers",
 ]

@@ -6,6 +6,7 @@ from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, Query
 
+from app.ai.model_settings import is_cfg_ready, load_effective_ai_config
 from app.analytics.query import Pagination, fetch_all, fetch_one, scalar
 from app.api.deps import DEMO_USERNAMES, AdminUser, DbSession, ManagerUser, pagination
 from app.audit.queries import AUDIT_SORTS, list_events
@@ -61,6 +62,7 @@ def _host(url: str) -> str | None:
 @router.get("/admin/system", response_model=AdminSystemResponse, tags=["admin"], summary="System status (ADMIN)")
 def get_system(session: DbSession, _user: AdminUser) -> dict:
     s = get_settings()
+    cfg = load_effective_ai_config(session)
     counts = {t: int(scalar(session, f"SELECT count(*) FROM {t}") or 0) for t in _COUNT_TABLES}
     metadata = dataset_metadata(session)
     as_of = scalar(session, "SELECT analytics.as_of_date()")
@@ -83,13 +85,13 @@ def get_system(session: DbSession, _user: AdminUser) -> dict:
             "migrations_note": note,
         },
         "llm": {
-            "provider": s.llm_provider,
-            "model": s.llm_model,
-            "base_url_host": _host(s.llm_base_url),
-            "configured": bool(s.llm_model) and not s.llm_model.startswith(_PLACEHOLDER_MODEL),
-            "embedding_provider": s.embedding_provider,
-            "embedding_model": s.embedding_model,
-            "embedding_configured": bool(s.embedding_model) and not s.embedding_model.startswith(_PLACEHOLDER_MODEL),
+            "provider": cfg.llm_provider,
+            "model": cfg.llm_model,
+            "base_url_host": _host(cfg.llm_base_url),
+            "configured": is_cfg_ready(cfg),
+            "embedding_provider": cfg.embedding_provider,
+            "embedding_model": cfg.embedding_model,
+            "embedding_configured": cfg.embedding_configured,
         },
         "limits": {
             "sql_max_rows": s.sql_max_rows,
