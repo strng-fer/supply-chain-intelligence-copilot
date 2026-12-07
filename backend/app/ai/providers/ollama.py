@@ -75,13 +75,15 @@ class OllamaChatModel(_Base):
 
     def __init__(self, base_url: str, model: str, *, temperature: float = 0.1, timeout_s: float = 45.0,
                  num_ctx: int = MAX_NUM_CTX, num_predict: int = 700, max_retries: int = 2,
-                 transport: httpx.BaseTransport | None = None, backoff_s: float = 0.5) -> None:
+                 transport: httpx.BaseTransport | None = None, backoff_s: float = 0.5,
+                 keep_alive: str | None = None) -> None:
         super().__init__(base_url, model, transport=transport, backoff_s=backoff_s)
         self.temperature = temperature
         self.timeout_s = timeout_s
         self.num_ctx = max(512, min(int(num_ctx), MAX_NUM_CTX))
         self.num_predict = num_predict
         self.max_retries = max_retries
+        self.keep_alive = keep_alive
 
     def info(self) -> dict[str, str]:
         return {"provider": self.provider, "model": self.model}
@@ -97,6 +99,8 @@ class OllamaChatModel(_Base):
         }
         if json_mode:
             payload["format"] = "json"
+        if self.keep_alive:
+            payload["keep_alive"] = self.keep_alive
 
         def call() -> str:
             with self._client(httpx.Timeout(timeout, connect=5.0)) as client:

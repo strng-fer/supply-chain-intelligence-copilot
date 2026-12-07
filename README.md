@@ -57,7 +57,9 @@ The MVP is implemented on top of the approved [`SPECIFICATION_BASELINE.md`](SPEC
 - Frontend: Next.js dashboard (Overview, Inventory, Logistics, Procurement, Copilot, Reports, Approvals, Admin & Audit).
 - Test results: [`docs/ACCEPTANCE_RESULTS.md`](docs/ACCEPTANCE_RESULTS.md). Setup and demo script: [`docs/SETUP.md`](docs/SETUP.md). Limits, including what was **not** verified (live LLM, Docker image builds): [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md).
 
-Quick start (local processes):
+Quick start: double-click **`Start-Copilot.bat`** (opens http://127.0.0.1:3000, login `manager` / `manager-demo`). Stop with `Stop-Copilot.bat`.
+
+Manual start (local processes):
 
 ```powershell
 docker compose up -d db

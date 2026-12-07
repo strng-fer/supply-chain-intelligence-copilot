@@ -31,6 +31,9 @@ Record material technical/product decisions. Never silently change an approved r
 | DEC-025 | 2026-12-07 | Audit UI access | Contract: audit MANAGER+, admin pages ADMIN | Sidebar "Admin & Audit" visible to MANAGER+; managers see only the Audit tab; backend still enforces roles | Orchestrator (non-material) | Needed for demo step 10 |
 | DEC-026 | 2026-12-07 | Frontend implementation | Sub-agent runs aborted three times | Orchestrator wrote the frontend directly, serially | Orchestrator (non-material) | — |
 | DEC-027 | 2026-12-07 | Container packaging | Docker Hub unreachable (EOF / TLS timeouts) | Dockerfiles + full compose written and validated with `docker compose config`; builds NOT RUN; local-process path documented and verified | Orchestrator (non-material) | Re-run `docker compose up -d --build` when network allows |
+| DEC-028 | 2026-12-07 | Ollama placement (revises DEC-003) | Docker Hub image pull kept failing; GitHub reachable at ~10 MB/s | Native Ollama 0.40.21 from the GitHub release zip in `%LOCALAPPDATA%\Programs\Ollama`, loopback only; models pulled from registry.ollama.ai | Orchestrator (non-material: same runtime and models as the baseline) | — |
+| DEC-029 | 2026-12-07 | CPU tuning for the Copilot | Live run: every answer hit the 45 s timeout and fell back | Prompt budget knobs (`COPILOT_PROMPT_ROWS/DOCS/DOC_CHARS`), `keep_alive`, LLM timeout 150 s, deadline 180 s; retry only when it fits the deadline; salvage complete fields from replies cut by the token limit | Orchestrator | The baseline target AI p95 < 60 s is **not met** on this hardware; documented, not silently changed |
+| DEC-030 | 2026-12-07 | One-click start | User asked for "ready to use" | `Start-Copilot.bat` / `Stop-Copilot.bat` wrap `scripts/start_all.ps1` / `stop_all.ps1` | Orchestrator (non-material) | — |
 
 ## Change request template
 

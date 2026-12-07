@@ -35,3 +35,8 @@ FORMAT OUTPUT: kembalikan HANYA satu objek JSON valid (tanpa teks lain), dengan 
 }
 Gunakan hanya evidence_ids (A1, A2, ...) dan citation_ids (D1, D2, ...) yang muncul pada bukti.
 Jika sebuah bagian tidak berlaku, kembalikan array kosong.
+
+BATAS PANJANG (wajib, agar jawaban selesai tepat waktu):
+- "summary" maksimal 3 kalimat.
+- Setiap "text" maksimal 1 kalimat. Jangan mengulang isi summary di bagian lain.
+- Maksimal 3 item per array.

@@ -45,7 +45,8 @@ def build_chat_model(cfg: AIConfig) -> ChatModel:
     if cfg.llm_provider == "ollama":
         return OllamaChatModel(cfg.llm_base_url, cfg.llm_model, temperature=cfg.llm_temperature,
                                timeout_s=cfg.llm_timeout_s, num_ctx=cfg.llm_num_ctx,
-                               num_predict=cfg.llm_num_predict, max_retries=cfg.llm_max_retries)
+                               num_predict=cfg.llm_num_predict, max_retries=cfg.llm_max_retries,
+                               keep_alive=cfg.llm_keep_alive)
     if cfg.llm_provider == "openai_compat":
         if not cfg.llm_api_key:
             return DisabledChatModel(cfg.llm_provider, cfg.llm_model, "openai_compat requires LLM_API_KEY")

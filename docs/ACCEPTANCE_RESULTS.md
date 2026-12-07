@@ -4,12 +4,13 @@ Run date: 2026-12-07, development machine (Windows, i3-1215U, no GPU), db contai
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend: data, KPI, API, RBAC, SQL guard, RAG, graph, Copilot API | `cd backend; .\.venv\Scripts\python -m pytest -q` | **460 passed**, 0 failed |
+| Backend: data, KPI, API, RBAC, SQL guard, RAG, graph, Copilot API | `cd backend; .\.venv\Scripts\python -m pytest -q` | **463 passed**, 0 failed |
 | Dataset validator | `python scripts/validate_demo_data.py` | **PASS** |
 | Frontend unit (format, filters, SSE parser) | `npm run test -- --run` | **13 passed** |
 | Frontend typecheck / lint / build | `npm run typecheck`, `npm run lint`, `npm run build` | clean / 0 problems / success |
-| Browser E2E (Playwright, Chromium, real API + DB) | `npx playwright test` | **9 passed** |
-| Live LLM (Ollama qwen2.5:3b, bge-m3) | — | **NOT RUN**: models not downloadable (network) |
+| Browser E2E (Playwright, Chromium, real API + DB + real model) | `npx playwright test` | **9 passed** (3.9 min with the live model) |
+| Live LLM (Ollama qwen2.5:3b, bge-m3) | `scripts/live_copilot_check.ps1` | **RUN**: 5/5 answered, 0 invalid citations; 38–127 s per answer (above the 60 s target) |
+| One-click launcher | `Start-Copilot.bat` | **RUN**: starts Docker DB, Ollama, API, web; exits cleanly |
 | Docker image build / clean `compose up` | `docker compose build` | **NOT RUN**: Docker Hub unreachable |
 | Load / p95 performance | — | **NOT RUN** |
 
@@ -36,12 +37,14 @@ Status: **PASS** = automated test executed and passing; **PASS (constraint)** = 
 | Security §9 | SQL writes/multi-statement rejected; viewer 403; injection SOP ignored; no secrets in audit; LLM outage | PASS | tests above |
 | | HTML/script in model output rendered safely | PASS (by construction) | React text rendering, no `dangerouslySetInnerHTML` (lint rule `react/no-danger`) |
 
-## Live behaviour observed against the real database (no LLM)
+## Live behaviour with the real model (qwen2.5:3b + bge-m3, CPU only)
 
-| Question | Intent | Status | Evidence |
-|---|---|---|---|
-| "Berapa OTIF dan fill rate periode ini?" | kpi_lookup | ai_unavailable | 7 deterministic facts, SQL evidence |
-| "Mengapa shipment terlambat meningkat…" | hybrid_rca | ai_unavailable | 7 facts + 5 SOP citations (lexical) |
-| "Berapa nilai kerugian finansial aktual…" | unsupported | abstained | none (correct abstention) |
+| Question | Intent | Status | Time | Evidence |
+|---|---|---|---|---|
+| "Berapa OTIF dan fill rate periode ini?" | kpi_lookup | completed | 38 s | 7 facts with SQL evidence |
+| "Bagaimana aturan menghitung stock cover…" | sop_qa | completed | 85 s | 3 SOP references, 5 citations |
+| "SKU mana yang paling berisiko stockout…" | kpi_lookup | completed | 127 s | 13 facts, 2 hypotheses |
+| "Mengapa shipment terlambat meningkat…" | hybrid_rca | completed | 99 s | 7 facts, 3 hypotheses, 3 SOP references |
+| "Berapa nilai kerugian finansial aktual…" | unsupported | abstained | <1 s | none (correct abstention) |
 
-These were single requests, not a benchmark. AI-quality checks with the real model remain NOT RUN.
+All cited evidence and citation ids existed in the returned evidence. These are single requests, not a benchmark. Summary wording quality is limited by the 3B model; see `docs/KNOWN_LIMITATIONS.md`.

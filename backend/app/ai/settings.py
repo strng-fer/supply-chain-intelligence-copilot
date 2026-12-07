@@ -32,6 +32,12 @@ class AIExtraSettings(BaseSettings):
     embedding_base_url: str = ""
     embedding_timeout_seconds: int = 60
     copilot_deadline_seconds: float = 60.0
+    # Prompt budget for the synthesis call. CPU-only machines read ~25 tokens/s, so a small prompt matters.
+    copilot_prompt_rows: int = 10
+    copilot_prompt_docs: int = 5
+    copilot_prompt_doc_chars: int = 2000
+    # How long Ollama keeps the model loaded between questions (avoids a reload per question).
+    llm_keep_alive: str = "30m"
     rag_top_k: int = 5
     # Cosine similarity floor for vector hits (bge-m3 unrelated text is ~0.3-0.4).
     rag_min_vector_score: float = 0.45
@@ -65,7 +71,10 @@ class AIConfig:
     deadline_s: float
     rag_top_k: int
     rag_min_vector_score: float
-
+    prompt_rows: int = 10
+    prompt_docs: int = 5
+    prompt_doc_chars: int = 2000
+    llm_keep_alive: str = "30m"
     @property
     def llm_configured(self) -> bool:
         return bool(self.llm_model) and not self.llm_model.startswith(PLACEHOLDER_PREFIX)
@@ -101,4 +110,8 @@ def ai_config(settings: Settings | None = None, extra: AIExtraSettings | None = 
         deadline_s=float(x.copilot_deadline_seconds),
         rag_top_k=int(x.rag_top_k),
         rag_min_vector_score=float(x.rag_min_vector_score),
+        prompt_rows=max(1, min(int(x.copilot_prompt_rows), 10)),
+        prompt_docs=max(1, min(int(x.copilot_prompt_docs), 5)),
+        prompt_doc_chars=max(200, min(int(x.copilot_prompt_doc_chars), 4000)),
+        llm_keep_alive=str(x.llm_keep_alive),
     )

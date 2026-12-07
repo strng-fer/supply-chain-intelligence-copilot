@@ -2,6 +2,14 @@
 
 All data is synthetic. Nothing in this app connects to a real ERP, WMS, TMS, supplier, carrier or messaging system.
 
+## Quickest start (this machine is already set up)
+
+Double-click **`Start-Copilot.bat`** in the project folder. It starts Docker Desktop if needed, the database, the AI model (Ollama), the API and the web app, then opens http://127.0.0.1:3000. Log in as `manager` / `manager-demo`. **`Stop-Copilot.bat`** stops everything except the database, which keeps its data. `Start-Copilot.bat -ResetData` reloads the synthetic dataset.
+
+The Copilot takes roughly 40–130 seconds per answer on this CPU. Dashboards respond immediately.
+
+## Installing on another machine
+
 ## Prerequisites
 
 - Docker Desktop (running), Python 3.12, Node.js ≥ 22.12, ~10 GB free disk.
@@ -53,7 +61,11 @@ The API container migrates, seeds and indexes on start. Status: **NOT RUN**. The
 
 ## Ollama without Compose
 
-`scripts/setup_ollama.ps1` pulls the image, starts container `scic-ollama` on 127.0.0.1:11434 and downloads both models, retrying on network errors. Run it detached and watch `$env:TEMP\scic_ollama_pull.log`. A native Windows Ollama install also works; keep `LLM_BASE_URL=http://127.0.0.1:11434`.
+Recommended on Windows: download `ollama-windows-amd64.zip` from the [Ollama GitHub releases](https://github.com/ollama/ollama/releases), extract it to `%LOCALAPPDATA%\Programs\Ollama`, then run `ollama pull qwen2.5:3b` and `ollama pull bge-m3`. `Start-Copilot.bat` starts `ollama serve` from that folder on 127.0.0.1:11434. After the models are pulled, run `python -m app.knowledge.index` from `backend/` once to add embeddings.
+
+On CPU-only machines, keep the tuning lines from `.env.example` (`LLM_TIMEOUT_SECONDS=150`, `COPILOT_DEADLINE_SECONDS=180`, smaller `COPILOT_PROMPT_*`), or answers fall back to data-only summaries.
+
+`scripts/setup_ollama.ps1` is an alternative that runs Ollama as a Docker container. It depends on Docker Hub, which was unreachable during development.
 
 ## Demo accounts (development only)
 
