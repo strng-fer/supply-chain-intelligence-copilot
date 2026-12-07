@@ -30,7 +30,7 @@ export function KpiCard({ kpi, href, loading }: { kpi?: Kpi | null; href?: strin
           {formatNumber(kpi.numerator as number | null)} / {formatNumber(kpi.denominator)}
         </span>
       )}
-      {kpi && !na && kpi.denominator !== null && kpi.denominator !== undefined && kpi.unit === "count" && (
+      {kpi && !na && kpi.denominator !== null && kpi.denominator !== undefined && kpi.unit === "count" && !kpi.key.endsWith("_units") && (
         <span className="tabular mt-1 block text-xs text-muted">dari {formatNumber(kpi.denominator)}</span>
       )}
       {kpi && na && !loading && <span className="mt-1 block text-xs text-muted">Tidak ada populasi data untuk filter ini.</span>}
