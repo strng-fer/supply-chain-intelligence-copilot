@@ -84,6 +84,7 @@ VIEWER_FORBIDDEN = [
     ("get", "/api/v1/admin/users", None),
     ("get", "/api/v1/admin/system", None),
     ("post", "/api/v1/reports/weekly", {}),
+    ("post", "/api/v1/reports/weekly/pdf", {}),
     ("get", "/api/v1/reports", None),
 ]
 

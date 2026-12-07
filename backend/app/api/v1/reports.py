@@ -13,7 +13,7 @@ from app.audit import record_event
 from app.core.errors import not_found
 from app.reports import repository as repo
 from app.reports.builder import WEEKLY_DAYS, build_weekly_report
-from app.reports.export import to_csv, to_markdown
+from app.reports.export import to_csv, to_markdown, to_pdf
 from app.schemas.common import ERROR_RESPONSES
 from app.schemas.reports import ReportDetail, ReportPage, WeeklyReportRequest
 
@@ -37,9 +37,7 @@ def _load(session, report_id: uuid.UUID) -> dict:
     return row
 
 
-@router.post("/weekly", response_model=ReportDetail, status_code=201,
-             summary="Generate and save a weekly report (default: 7 days ending AS_OF, vs preceding 7 days)")
-def create_weekly_report(body: WeeklyReportRequest, session: DbSession, user: AnalystUser) -> dict:
+def _create_and_store_weekly(body: WeeklyReportRequest, session: DbSession, user: AnalystUser) -> tuple[uuid.UUID, dict]:
     fp = body.filters
     f = resolve_filters(
         session,
@@ -52,7 +50,39 @@ def create_weekly_report(body: WeeklyReportRequest, session: DbSession, user: An
     repo.insert_report(session, report_id, user.id, content)
     record_event(session, event_type="report.generate", user=user, resource=f"report:{report_id}", action="create",
                  details={"filters": content["filters"], "compare": body.compare})
+    return report_id, content
+
+
+def _report_filename(content: dict, report_id: uuid.UUID, ext: str) -> str:
+    return f"weekly-report-{content['period']['date_to']}-{str(report_id)[:8]}.{ext}"
+
+
+@router.post("/weekly", response_model=ReportDetail, status_code=201,
+             summary="Generate and save a weekly report (default: 7 days ending AS_OF, vs preceding 7 days)")
+def create_weekly_report(body: WeeklyReportRequest, session: DbSession, user: AnalystUser) -> dict:
+    report_id, _content = _create_and_store_weekly(body, session, user)
     return _detail(_load(session, report_id))
+
+
+@router.post(
+    "/weekly/pdf",
+    summary="Generate, save, and directly export a weekly report as PDF",
+    responses={200: {"content": {"application/pdf": {}}}},
+    response_class=Response,
+)
+def create_and_export_weekly_pdf(body: WeeklyReportRequest, session: DbSession, user: AnalystUser) -> Response:
+    report_id, content = _create_and_store_weekly(body, session, user)
+    pdf_bytes = to_pdf(content)
+    record_event(session, event_type="report.export", user=user, resource=f"report:{report_id}", action="export",
+                 details={"format": "pdf", "direct": True})
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{_report_filename(content, report_id, "pdf")}"',
+            "X-Report-Id": str(report_id),
+        },
+    )
 
 
 @router.get("", response_model=ReportPage, summary="List saved reports")
@@ -72,23 +102,26 @@ def get_report(report_id: uuid.UUID, session: DbSession, _user: AnalystUser) -> 
 
 @router.get(
     "/{report_id}/export",
-    summary="Export a saved report as Markdown or CSV",
-    responses={200: {"content": {"text/markdown": {}, "text/csv": {}}}},
+    summary="Export a saved report as Markdown, CSV, or PDF",
+    responses={200: {"content": {"text/markdown": {}, "text/csv": {}, "application/pdf": {}}}},
     response_class=Response,
 )
 def export_report(
     report_id: uuid.UUID,
     session: DbSession,
     user: AnalystUser,
-    format: Annotated[Literal["md", "csv"], Query()] = "md",
+    format: Annotated[Literal["md", "csv", "pdf"], Query()] = "md",
 ) -> Response:
     row = _load(session, report_id)
     content = row["content"]
+    body: str | bytes
     if format == "csv":
         body, media = to_csv(content), "text/csv; charset=utf-8"
+    elif format == "pdf":
+        body, media = to_pdf(content), "application/pdf"
     else:
         body, media = to_markdown(content), "text/markdown; charset=utf-8"
-    filename = f"weekly-report-{content['period']['date_to']}-{str(report_id)[:8]}.{format}"
+    filename = _report_filename(content, report_id, format)
     record_event(session, event_type="report.export", user=user, resource=f"report:{report_id}", action="export",
                  details={"format": format})
     return Response(content=body, media_type=media,

@@ -123,7 +123,7 @@ Zero denominator → value `null`, status `na`. Never 0.
 | GET | /suppliers/scorecard | VIEWER |
 | POST/GET | /copilot/sessions, /copilot/sessions/{id}, POST /copilot/sessions/{id}/messages (`?stream=true` → SSE) | ANALYST |
 | GET | /knowledge/sources | ANALYST; POST /knowledge/reindex ADMIN |
-| POST | /reports/weekly; GET /reports, /reports/{id}, /reports/{id}/export?format=md\|csv | ANALYST |
+| POST | /reports/weekly, /reports/weekly/pdf; GET /reports, /reports/{id}, /reports/{id}/export?format=md\|csv\|pdf | ANALYST |
 | POST | /recommendations; /{id}/submit; /{id}/cancel | ANALYST |
 | POST | /recommendations/{id}/decision | MANAGER |
 | GET | /recommendations, /recommendations/{id} | VIEWER |

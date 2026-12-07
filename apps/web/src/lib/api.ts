@@ -114,3 +114,38 @@ export async function apiFetchText(path: string, opts: FetchOptions = {}): Promi
   const res = await rawFetch(path, opts);
   return res.text();
 }
+
+export interface BlobResponse {
+  blob: Blob;
+  filename: string | null;
+  headers: Headers;
+}
+
+export function parseContentDispositionFilename(header: string | null): string | null {
+  if (!header) return null;
+  const extMatch = /filename\*\s*=\s*(?:UTF-8'')?([^;]+)/i.exec(header);
+  let raw: string | null = null;
+  if (extMatch?.[1]) {
+    const candidate = extMatch[1].trim().replace(/^["']|["']$/g, "");
+    try {
+      raw = decodeURIComponent(candidate);
+    } catch {
+      raw = candidate;
+    }
+  } else {
+    const match = /filename\s*=\s*(?:"([^"]+)"|'([^']+)'|([^;\s]+))/i.exec(header);
+    raw = match?.[1] ?? match?.[2] ?? match?.[3] ?? null;
+  }
+  if (!raw) return null;
+  const clean = raw.replace(/^.*[/\\]/, "").trim();
+  return clean || null;
+}
+
+export async function apiFetchBlob(path: string, opts: FetchOptions = {}): Promise<BlobResponse> {
+  const res = await rawFetch(path, opts);
+  return {
+    blob: await res.blob(),
+    filename: parseContentDispositionFilename(res.headers.get("content-disposition")),
+    headers: res.headers,
+  };
+}

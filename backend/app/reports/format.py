@@ -66,3 +66,17 @@ def fmt_change(value: Any, unit: str) -> str:
     if unit == "days":
         return sign + fmt_decimal(value) + " hari"
     return sign + fmt_int(value)
+
+
+def filters_text(filters: dict[str, Any]) -> str:
+    return (
+        f"Region: {filters.get('region') or 'Semua'}; "
+        f"Gudang: {filters.get('warehouse_id') or 'Semua'}; "
+        f"Kategori: {filters.get('category') or 'Semua'}"
+    )
+
+
+def period_text(period: dict[str, Any] | None) -> str:
+    if not period:
+        return "Tidak ada"
+    return f"{fmt_date(period['date_from'])} s.d. {fmt_date(period['date_to'])} ({period['days']} hari)"

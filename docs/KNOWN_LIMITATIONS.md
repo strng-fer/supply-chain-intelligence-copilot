@@ -31,4 +31,4 @@
 
 ## Product scope (out of MVP by agreement)
 
-Document upload, PDF/Excel export, what-if scenarios, forecasting models, multi-tenant, notifications, and any write-back to operational systems.
+Document upload, Excel export, what-if scenarios, forecasting models, multi-tenant, notifications, and any write-back to operational systems.

@@ -41,7 +41,7 @@ def create_app() -> FastAPI:
         allow_credentials=False,  # bearer tokens, no cookies
         allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", REQUEST_ID_HEADER],
-        expose_headers=[REQUEST_ID_HEADER, "Content-Disposition"],
+        expose_headers=[REQUEST_ID_HEADER, "Content-Disposition", "X-Report-Id"],
     )
     app.add_middleware(RequestIdMiddleware)  # outermost: every response carries X-Request-ID
 
